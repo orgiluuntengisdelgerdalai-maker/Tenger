@@ -1,4 +1,4 @@
-export type AppTab = 'weather' | 'cities' | 'map' | 'aqi' | 'stats' | 'settings';
+export type AppTab = 'weather' | 'cities' | 'map' | 'aqi' | 'advisor' | 'stats' | 'settings';
 
 export type TempUnit = 'C' | 'F';
 export type WindUnit = 'kmh' | 'ms' | 'mph';

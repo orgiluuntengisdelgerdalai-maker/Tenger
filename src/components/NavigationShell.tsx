@@ -1,4 +1,4 @@
-import { BarChart3, Building2, CloudSun, Map as MapIcon, Moon, SlidersHorizontal, Sun, Wind } from 'lucide-react';
+import { BarChart3, BotMessageSquare, Building2, CloudSun, Map as MapIcon, Moon, SlidersHorizontal, Sun, Wind } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { AppTab, TempUnit } from '../types/weather';
 
@@ -19,6 +19,7 @@ const NAV_ITEMS: { id: AppTab; label: string; icon: typeof CloudSun }[] = [
   { id: 'cities', label: 'Аймаг, сум', icon: Building2 },
   { id: 'map', label: 'Зураг', icon: MapIcon },
   { id: 'aqi', label: 'Утаа', icon: Wind },
+  { id: 'advisor', label: 'Зөвлөгч', icon: BotMessageSquare },
   { id: 'stats', label: 'Статистик', icon: BarChart3 },
   { id: 'settings', label: 'Тохиргоо', icon: SlidersHorizontal },
 ];
@@ -229,7 +230,7 @@ export function NavigationShell({
         aria-label="Гар утасны үндсэн цэс"
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-light-surface-container-low/95 dark:bg-dark-surface-container-low/95 backdrop-blur-md border-t border-light-outline-variant dark:border-dark-outline-variant px-1.5 py-1.5"
       >
-        <div className="max-w-lg mx-auto grid grid-cols-6 gap-0.5">
+        <div className="max-w-lg mx-auto grid grid-cols-7 gap-0.5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;

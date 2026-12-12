@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AiAdvisorView } from './components/AiAdvisorView';
 import { AirQualityView } from './components/AirQualityView';
 import { CitiesView } from './components/CitiesView';
 import { MapView } from './components/MapView';
@@ -271,6 +272,18 @@ export function App() {
             isLoading={isLoading}
             updatedAtMn={updatedAtMn}
             onRefresh={() => void loadWeather(true)}
+          />
+        )}
+
+        {activeTab === 'advisor' && (
+          <AiAdvisorView
+            cities={cities}
+            selectedCity={selectedCity}
+            onSelectCity={setSelectedCityId}
+            airData={airData}
+            locationSmoke={locationSmoke}
+            settings={settings}
+            updatedAtMn={updatedAtMn}
           />
         )}
 

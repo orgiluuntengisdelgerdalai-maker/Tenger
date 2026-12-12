@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import airHandler from './api/air.js';
+import aiAdvisorHandler from './api/ai-advisor.js';
 import locationAirHandler from './api/location-air.js';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -11,6 +12,7 @@ const isProd = process.env.NODE_ENV === 'production';
 
 async function startServer() {
   const app = express();
+  app.use(express.json({ limit: '512kb' }));
 
   app.all('/api/air', async (req, res) => {
     await airHandler(req, res);
@@ -18,6 +20,10 @@ async function startServer() {
 
   app.all('/api/location-air', async (req, res) => {
     await locationAirHandler(req, res);
+  });
+
+  app.all('/api/ai-advisor', async (req, res) => {
+    await aiAdvisorHandler(req, res);
   });
 
   if (!isProd) {

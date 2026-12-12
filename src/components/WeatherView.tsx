@@ -805,10 +805,19 @@ export function WeatherView({
         </div>
 
         {/* Steppe Advisory */}
-        <div className="rounded-[12px] bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-4 flex flex-col gap-1.5">
-          <div className="flex items-center gap-2 text-light-primary dark:text-dark-primary">
-            <Snowflake className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="font-label text-xs font-semibold">Цаг агаарын анхааруулга</span>
+        <div className="rounded-[12px] bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-4 flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-light-primary dark:text-dark-primary">
+              <Snowflake className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="font-label text-xs font-semibold">Цаг агаарын анхааруулга</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('advisor')}
+              className="font-label text-xs font-semibold text-light-primary dark:text-dark-primary hover:underline whitespace-nowrap shrink-0"
+            >
+              AI зөвлөгч →
+            </button>
           </div>
           <p className="font-body text-sm leading-relaxed text-light-on-surface-variant dark:text-dark-on-surface-variant">
             {selectedCity.advisoryMn}
