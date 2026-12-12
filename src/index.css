@@ -77,6 +77,10 @@
   .headline-balance {
     text-wrap: balance;
   }
+
+  .gm-style img {
+    max-width: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

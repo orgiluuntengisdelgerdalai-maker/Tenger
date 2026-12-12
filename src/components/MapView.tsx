@@ -1,17 +1,27 @@
-import { Gauge, Navigation, Snowflake, Wind } from 'lucide-react';
-import { useState } from 'react';
-import type { AppSettings, CityWeatherData, MapLayer } from '../types/weather';
+import { Gauge, Loader2, Map as MapIcon, Search, Wind } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { getSoumsByAimag, MONGOLIA_AIMAGS, MONGOLIA_SOUMS } from '../data/mongoliaAimagsSoums';
+import type { LocationSmokeController } from '../hooks/useLocationSmoke';
+import type { AirFetchResult } from '../services/airApi';
+import { fetchLocationsWeatherAndAir } from '../services/weatherApi';
+import type { AppSettings, CityWeatherData, MapLayer, SoumLocation } from '../types/weather';
 import { formatPressure, formatTemp, formatWind, getAqiTier, windDegToCompassMn } from '../utils/formatters';
-import { WeatherIcon } from './WeatherIcon';
+import { matchesMongolianQuery } from '../utils/searchMn';
+import { MongoliaWideMap } from './MongoliaWideMap';
+import { UbLocationSmokePanel } from './UbLocationSmokePanel';
 
 interface MapViewProps {
   cities: CityWeatherData[];
   selectedCity: CityWeatherData;
-  onSelectCity: (cityId: string) => void;
-  onOpenDashboard: (cityId: string) => void;
+  airResult: AirFetchResult | null;
+  locationSmoke: LocationSmokeController;
+  onSelectLocationData: (city: CityWeatherData) => void;
+  onOpenDashboardForLocation: (city: CityWeatherData) => void;
   settings: AppSettings;
   isLive: boolean;
 }
+
+type MapScope = 'ub' | 'mn';
 
 const LAYER_CONFIG: Record<
   MapLayer,
@@ -23,6 +33,13 @@ const LAYER_CONFIG: Record<
     legendTitle: string;
   }
 > = {
+  aqi: {
+    label: 'Утаа (PM2.5)',
+    legendMin: '0 Сайн',
+    legendMax: '150+ Муу',
+    gradientClass: 'from-success via-warning to-dark-error',
+    legendTitle: 'Агаарын чанар (PM2.5)',
+  },
   temp: {
     label: 'Температур',
     legendMin: '-30°C',
@@ -37,13 +54,6 @@ const LAYER_CONFIG: Record<
     gradientClass: 'from-dark-surface-container-highest via-dark-primary to-success',
     legendTitle: 'Салхины хурд',
   },
-  aqi: {
-    label: 'Утаа (AQI)',
-    legendMin: '0 Сайн',
-    legendMax: '150+ Муу',
-    gradientClass: 'from-success via-warning to-dark-error',
-    legendTitle: 'Агаарын чанар (PM2.5)',
-  },
   snow: {
     label: 'Цас',
     legendMin: '0 см',
@@ -56,47 +66,169 @@ const LAYER_CONFIG: Record<
 export function MapView({
   cities,
   selectedCity,
-  onSelectCity,
-  onOpenDashboard,
+  airResult,
+  locationSmoke,
+  onSelectLocationData,
+  onOpenDashboardForLocation,
   settings,
   isLive,
 }: MapViewProps) {
-  const [layer, setLayer] = useState<MapLayer>('temp');
-  const [mapImgFailed, setMapImgFailed] = useState(false);
+  const [scope, setScope] = useState<MapScope>('ub');
+  const [layer, setLayer] = useState<MapLayer>('aqi');
+  const [selectedStationUid, setSelectedStationUid] = useState<number | null>(null);
 
+  const [mapQuery, setMapQuery] = useState('');
+  const [focusedAimagId, setFocusedAimagId] = useState<string>('all');
+  const [loadedSoumCities, setLoadedSoumCities] = useState<CityWeatherData[]>([]);
+  const [soumsLoading, setSoumsLoading] = useState(false);
+  const [panTrigger, setPanTrigger] = useState(0);
+
+  const stations = airResult?.data?.stations ?? [];
   const cfg = LAYER_CONFIG[layer];
   const selectedAqiTier = getAqiTier(selectedCity.aqi);
 
+  const searchMatches = useMemo(() => {
+    const q = mapQuery.trim();
+    if (!q) return [];
+    return MONGOLIA_SOUMS.filter((s) =>
+      matchesMongolianQuery(q, s.nameMn, s.aimagNameMn, s.regionMn)
+    ).slice(0, 12);
+  }, [mapQuery]);
+
+  const mapLocations = useMemo(() => {
+    const byId = new Map<string, CityWeatherData>();
+    for (const c of cities) {
+      byId.set(c.id, c);
+    }
+    for (const sc of loadedSoumCities) {
+      byId.set(sc.id, sc);
+    }
+    if (!byId.has(selectedCity.id)) {
+      byId.set(selectedCity.id, selectedCity);
+    }
+
+    const all = Array.from(byId.values());
+    if (focusedAimagId === 'all') {
+      return all;
+    }
+    return all.filter((loc) => loc.aimagId === focusedAimagId || loc.id === selectedCity.id);
+  }, [cities, loadedSoumCities, selectedCity, focusedAimagId]);
+
+  const handleLoadAimagOnMap = async (aimagId: string) => {
+    setFocusedAimagId(aimagId);
+    if (aimagId === 'all') {
+      setLoadedSoumCities([]);
+      return;
+    }
+
+    const aimagCenter = cities.find((c) => c.aimagId === aimagId);
+    if (aimagCenter) {
+      onSelectLocationData(aimagCenter);
+      setPanTrigger((n) => n + 1);
+    }
+
+    const aimagSoums = getSoumsByAimag(aimagId);
+    if (aimagSoums.length > 0) {
+      setSoumsLoading(true);
+      const liveSoums = await fetchLocationsWeatherAndAir(aimagSoums);
+      setLoadedSoumCities(liveSoums);
+      setSoumsLoading(false);
+    }
+  };
+
+  const handlePickSearchedSoum = async (soum: SoumLocation) => {
+    setMapQuery('');
+    setScope('mn');
+    setSoumsLoading(true);
+    const [liveSoum] = await fetchLocationsWeatherAndAir([soum]);
+    setSoumsLoading(false);
+    if (liveSoum) {
+      setLoadedSoumCities((prev) => {
+        const filtered = prev.filter((item) => item.id !== liveSoum.id);
+        return [liveSoum, ...filtered];
+      });
+      onSelectLocationData(liveSoum);
+      setPanTrigger((n) => n + 1);
+    }
+  };
+
   return (
     <main className="flex flex-col gap-5">
-      {/* Header + Layer Switcher */}
+      {/* Header + Scope Switcher */}
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="font-headline text-2xl font-semibold text-light-on-surface dark:text-dark-on-surface">
-            Монгол орны дулаан ба салхины зураг
+            {scope === 'ub' && layer === 'aqi'
+              ? 'Улаанбаатарын утааны интерактив зураг'
+              : 'Монгол орны аймаг, сумдын цаг агаар ба утааны зураг'}
           </h1>
           <span className="font-mono text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            {isLive ? 'Шууд станцын радар' : 'Үндсэн цаг уурын зураг'} · {cities.length} станц
+            {scope === 'ub' && layer === 'aqi'
+              ? `${isLive ? 'WAQI шууд станц' : 'Станцын загвар'} · ${stations.length} станц · Байршил ба утааны бүс`
+              : `${isLive ? 'Шууд радар' : 'Үндсэн зураг'} · ${mapLocations.length} байршил (${MONGOLIA_SOUMS.length} сум бүртгэлтэй)`}
           </span>
         </div>
 
+        {/* Scope Toggle: UB Smoke vs Mongolia All Aimags/Soums */}
         <div
           className="flex items-center gap-1 bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-full p-1 self-start md:self-auto"
+          role="group"
+          aria-label="Газрын зургийн хамрах хүрээ"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setScope('ub');
+              setLayer('aqi');
+            }}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-label text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+              scope === 'ub'
+                ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary'
+                : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
+            }`}
+          >
+            <Wind className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Улаанбаатарын утаа</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setScope('mn')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-label text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+              scope === 'mn'
+                ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary'
+                : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
+            }`}
+          >
+            <MapIcon className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Монгол орон (Аймаг, сум)</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Layer Switcher + Mongolia Soum Search Bar */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div
+          className="flex items-center gap-1 bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-full p-1 self-start overflow-x-auto max-w-full"
           role="group"
           aria-label="Газрын зургийн давхарга"
         >
           {(
             [
+              { id: 'aqi', label: 'Утаа (PM2.5)' },
               { id: 'temp', label: 'Температур' },
               { id: 'wind', label: 'Салхи' },
-              { id: 'aqi', label: 'Утаа (PM2.5)' },
               { id: 'snow', label: 'Цас' },
             ] as { id: MapLayer; label: string }[]
           ).map((item) => (
             <button
               key={item.id}
               type="button"
-              onClick={() => setLayer(item.id)}
+              onClick={() => {
+                setLayer(item.id);
+                if (item.id !== 'aqi') {
+                  setScope('mn');
+                }
+              }}
               className={`px-3.5 py-1.5 rounded-full font-label text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                 layer === item.id
                   ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary'
@@ -107,195 +239,158 @@ export function MapView({
             </button>
           ))}
         </div>
-      </header>
 
-      {/* Interactive Map Canvas */}
-      <section
-        aria-label="Монгол орны цаг агаарын интерактив зураг"
-        className="relative overflow-hidden rounded-2xl bg-[#090E17] border border-light-outline-variant dark:border-dark-outline-variant min-h-[540px] lg:min-h-[640px] flex flex-col justify-between p-4 sm:p-6"
-      >
-        {!mapImgFailed ? (
-          <img
-            src="/src/assets/images/mongolia_topo_dark_map_1796527111919.jpg"
-            alt="Монгол орны газарзүйн болон цаг агаарын радар зураг"
-            referrerPolicy="no-referrer"
-            onError={() => setMapImgFailed(true)}
-            className="absolute inset-0 w-full h-full object-cover object-center opacity-85 pointer-events-none"
-          />
-        ) : (
-          <div
-            className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_#1B2738_0%,_#090E17_75%)] pointer-events-none"
-            aria-hidden="true"
-          />
-        )}
-
-        {/* Dynamic Layer Tint Overlay */}
-        <div
-          className="absolute inset-0 pointer-events-none transition-opacity duration-300"
-          style={{
-            background:
-              layer === 'temp'
-                ? 'radial-gradient(circle at 55% 75%, rgba(255,185,95,0.20), transparent 45%), radial-gradient(circle at 42% 24%, rgba(56,189,248,0.22), transparent 50%)'
-                : layer === 'aqi'
-                ? 'radial-gradient(circle at 57% 43%, rgba(251,191,36,0.32), transparent 32%), radial-gradient(circle at 55% 28%, rgba(52,211,153,0.14), transparent 40%)'
-                : layer === 'snow'
-                ? 'radial-gradient(circle at 39% 25%, rgba(224,242,254,0.26), transparent 42%), radial-gradient(circle at 12% 31%, rgba(142,213,255,0.22), transparent 35%)'
-                : 'radial-gradient(circle at 22% 40%, rgba(142,213,255,0.22), transparent 45%)',
-          }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#090E17]/90 via-transparent to-[#090E17]/35 pointer-events-none" />
-
-        {/* Interactive Positioned Station Pins (Desktop & Tablet Absolute Map Coordinates) */}
-        <div className="relative z-10 flex-1 min-h-[360px]">
-          {/* Desktop / Tablet Geographically Positioned Pins */}
-          <div className="hidden sm:block relative w-full h-full min-h-[420px]">
-            {cities.map((city) => {
-              const isSelected = city.id === selectedCity.id;
-              const tier = getAqiTier(city.aqi);
-
-              let metricText = formatTemp(city.currentTempC, settings.tempUnit);
-              let metricColor = 'text-dark-primary';
-
-              if (layer === 'temp') {
-                metricText = formatTemp(city.currentTempC, settings.tempUnit);
-                metricColor = city.currentTempC >= -12 ? 'text-dark-secondary' : 'text-dark-primary';
-              } else if (layer === 'wind') {
-                metricText = `${formatWind(city.windKmh, settings.windUnit)} ${windDegToCompassMn(city.windDirDeg)}`;
-                metricColor = 'text-dark-primary';
-              } else if (layer === 'aqi') {
-                metricText = `${city.aqi} AQI`;
-                metricColor =
-                  city.aqi <= 50 ? 'text-success' : city.aqi <= 100 ? 'text-warning' : 'text-dark-error';
-              } else if (layer === 'snow') {
-                metricText = `${city.snowDepthCm} см`;
-                metricColor = 'text-sky-200';
-              }
-
-              return (
-                <button
-                  key={city.id}
-                  type="button"
-                  onClick={() => onSelectCity(city.id)}
-                  style={{ left: `${city.mapX}%`, top: `${city.mapY}%` }}
-                  className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-[12px] px-3 py-2 flex items-center gap-2 border transition-transform duration-150 hover:scale-105 ${
-                    isSelected
-                      ? 'bg-dark-surface-container-high border-dark-primary shadow-lg shadow-sky-950/60 z-20'
-                      : 'bg-dark-surface-container/90 border-dark-outline-variant hover:border-dark-primary/70 z-10'
-                  }`}
-                >
-                  {layer === 'wind' ? (
-                    <Navigation
-                      className="w-4 h-4 text-dark-primary shrink-0"
-                      style={{ transform: `rotate(${city.windDirDeg}deg)` }}
-                      aria-hidden="true"
-                    />
-                  ) : layer === 'snow' ? (
-                    <Snowflake className="w-4 h-4 text-sky-300 shrink-0" aria-hidden="true" />
-                  ) : layer === 'aqi' ? (
-                    <Wind className={`w-4 h-4 shrink-0 ${tier.textClass}`} aria-hidden="true" />
-                  ) : (
-                    <WeatherIcon condition={city.condition} className="w-4 h-4 shrink-0" />
-                  )}
-                  <div className="text-left">
-                    <span className="font-label text-xs font-semibold text-dark-on-surface block whitespace-nowrap">
-                      {city.nameMn}
-                    </span>
-                    <span className={`font-mono text-xs font-medium tabular-nums whitespace-nowrap ${metricColor}`}>
-                      {metricText}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
+        {/* Search any Aimag or Soum right from the Map tab */}
+        <div className="relative w-full lg:max-w-sm">
+          <div className="flex items-center gap-2 rounded-[10px] bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-3.5 py-2 focus-within:border-light-primary dark:focus-within:border-dark-primary transition-colors">
+            <Search className="w-4 h-4 text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0" aria-hidden="true" />
+            <input
+              type="search"
+              value={mapQuery}
+              onChange={(e) => setMapQuery(e.target.value)}
+              placeholder="Аймаг, сум хайх (жишээ: Хархорин, Замын-Үүд)..."
+              aria-label="Газрын зураг дээр аймаг, сум хайх"
+              className="w-full bg-transparent border-0 p-0 font-body text-xs sm:text-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:outline-none focus:ring-0"
+            />
+            {soumsLoading && (
+              <Loader2 className="w-4 h-4 animate-spin text-light-primary dark:text-dark-primary shrink-0" />
+            )}
           </div>
 
-          {/* Mobile Responsive Station Pin Grid */}
-          <div className="grid grid-cols-2 gap-2.5 sm:hidden py-2">
-            {cities.map((city) => {
-              const isSelected = city.id === selectedCity.id;
-              let metricText = formatTemp(city.currentTempC, settings.tempUnit);
-              if (layer === 'wind') metricText = formatWind(city.windKmh, settings.windUnit);
-              if (layer === 'aqi') metricText = `${city.aqi} AQI · ${city.pm25} µg`;
-              if (layer === 'snow') metricText = `Цас: ${city.snowDepthCm} см`;
-
-              return (
+          {searchMatches.length > 0 && (
+            <div className="absolute top-full left-0 right-0 mt-1.5 z-30 rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-1.5 max-h-64 overflow-y-auto flex flex-col gap-0.5">
+              {searchMatches.map((s) => (
                 <button
-                  key={city.id}
+                  key={s.id}
                   type="button"
-                  onClick={() => onSelectCity(city.id)}
-                  className={`rounded-[10px] p-3 flex items-center gap-2.5 border text-left ${
-                    isSelected
-                      ? 'bg-dark-surface-container-high border-dark-primary'
-                      : 'bg-dark-surface-container/90 border-dark-outline-variant'
-                  }`}
+                  onClick={() => void handlePickSearchedSoum(s)}
+                  className="w-full px-3 py-2 rounded-lg text-left flex items-center justify-between gap-2 hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high transition-colors"
                 >
-                  <WeatherIcon condition={city.condition} className="w-4 h-4 shrink-0" />
-                  <div className="min-w-0">
-                    <span className="font-label text-xs font-semibold text-dark-on-surface block truncate">
-                      {city.nameMn}
-                    </span>
-                    <span className="font-mono text-xs text-dark-primary tabular-nums block">
-                      {metricText}
-                    </span>
-                  </div>
+                  <span className="font-body text-xs sm:text-sm font-semibold text-light-on-surface dark:text-dark-on-surface">
+                    {s.nameMn}
+                  </span>
+                  <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {s.aimagNameMn}
+                  </span>
                 </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Bottom Map Inspector + Legend */}
-        <div className="relative z-20 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl bg-dark-surface-container-low/95 backdrop-blur-md border border-dark-outline-variant p-4">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-headline text-base font-semibold text-dark-on-surface">
-                  {selectedCity.nameMn}
-                </span>
-                <span className="font-mono text-xs text-dark-on-surface-variant">
-                  {selectedCity.regionMn}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs text-dark-on-surface-variant tabular-nums mt-0.5">
-                <span className="text-dark-primary">{formatTemp(selectedCity.currentTempC, settings.tempUnit)}</span>
-                <span aria-hidden="true">·</span>
-                <span>
-                  Салхи {formatWind(selectedCity.windKmh, settings.windUnit)}{' '}
-                  {windDegToCompassMn(selectedCity.windDirDeg)}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span className={selectedAqiTier.textClass}>
-                  {selectedCity.aqi} AQI ({selectedAqiTier.labelMn})
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>{formatPressure(selectedCity.pressureHpa, settings.pressureUnit)}</span>
-              </div>
+              ))}
             </div>
+          )}
+        </div>
+      </div>
+
+      {/* UB Google Smoke Map OR Nationwide Mongolia Aimag & Soum Map */}
+      {scope === 'ub' && layer === 'aqi' ? (
+        <UbLocationSmokePanel
+          locationSmoke={locationSmoke}
+          stations={stations}
+          selectedStationUid={selectedStationUid}
+          onSelectStation={(st) => setSelectedStationUid(st.uid)}
+          mapHeightClassName="h-[440px] sm:h-[520px]"
+          headingTitle="Улаанбаатарын утааны газрын зураг ба байршил шалгагч"
+        />
+      ) : (
+        <section
+          aria-label="Монгол орны цаг агаар ба утааны интерактив зураг"
+          className="rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-4 sm:p-5 flex flex-col gap-4"
+        >
+          {/* Aimag Quick Filter Chips to reveal soums on the map */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             <button
               type="button"
-              onClick={() => onOpenDashboard(selectedCity.id)}
-              className="self-start sm:self-center rounded-full bg-dark-primary text-dark-on-primary px-3.5 py-1.5 font-label text-xs font-semibold whitespace-nowrap hover:opacity-90 transition-opacity"
+              onClick={() => void handleLoadAimagOnMap('all')}
+              className={`px-3 py-1 rounded-full font-label text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors ${
+                focusedAimagId === 'all'
+                  ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-transparent'
+                  : 'bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
+              }`}
             >
-              Самбар руу орох
+              Бүх 21 аймаг + УБ
             </button>
+            {MONGOLIA_AIMAGS.map((aimag) => {
+              const active = focusedAimagId === aimag.id;
+              return (
+                <button
+                  key={aimag.id}
+                  type="button"
+                  onClick={() => void handleLoadAimagOnMap(aimag.id)}
+                  className={`px-3 py-1 rounded-full font-label text-xs font-medium whitespace-nowrap shrink-0 border transition-colors ${
+                    active
+                      ? 'bg-light-primary/15 dark:bg-dark-primary/20 border-light-primary dark:border-dark-primary text-light-primary dark:text-dark-primary font-semibold'
+                      : 'bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
+                  }`}
+                >
+                  {aimag.nameMn}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <span className="font-label text-[11px] uppercase tracking-wider text-dark-on-surface-variant whitespace-nowrap">
-              {cfg.legendTitle}
-            </span>
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-[11px] text-dark-primary tabular-nums whitespace-nowrap">
-                {cfg.legendMin}
+          <MongoliaWideMap
+            locations={mapLocations}
+            selectedCity={selectedCity}
+            layer={layer}
+            settings={settings}
+            panTrigger={panTrigger}
+            onSelectCity={onSelectLocationData}
+            onOpenDashboard={onOpenDashboardForLocation}
+          />
+
+          {/* Bottom Map Inspector + Legend */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-4">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-headline text-base font-semibold text-light-on-surface dark:text-dark-on-surface">
+                    {selectedCity.nameMn}
+                  </span>
+                  <span className="font-mono text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {selectedCity.regionMn}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums mt-0.5">
+                  <span className="text-light-primary dark:text-dark-primary">
+                    {formatTemp(selectedCity.currentTempC, settings.tempUnit)}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    Салхи {formatWind(selectedCity.windKmh, settings.windUnit)}{' '}
+                    {windDegToCompassMn(selectedCity.windDirDeg)}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span className={selectedAqiTier.textClass}>
+                    {selectedCity.aqi} AQI ({selectedAqiTier.labelMn}) · PM2.5 {selectedCity.pm25} µg/m³
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>{formatPressure(selectedCity.pressureHpa, settings.pressureUnit)}</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenDashboardForLocation(selectedCity)}
+                className="self-start sm:self-center rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary px-3.5 py-1.5 font-label text-xs font-semibold whitespace-nowrap hover:opacity-90 transition-opacity"
+              >
+                Самбар руу орох
+              </button>
+            </div>
+
+            <div className="flex items-center gap-3 shrink-0">
+              <span className="font-label text-[11px] uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+                {cfg.legendTitle}
               </span>
-              <div className={`w-28 sm:w-36 h-2 rounded-full bg-gradient-to-r ${cfg.gradientClass}`} />
-              <span className="font-mono text-[11px] text-dark-secondary tabular-nums whitespace-nowrap">
-                {cfg.legendMax}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] text-light-primary dark:text-dark-primary tabular-nums whitespace-nowrap">
+                  {cfg.legendMin}
+                </span>
+                <div className={`w-28 sm:w-36 h-2 rounded-full bg-gradient-to-r ${cfg.gradientClass}`} />
+                <span className="font-mono text-[11px] text-light-secondary dark:text-dark-secondary tabular-nums whitespace-nowrap">
+                  {cfg.legendMax}
+                </span>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Atmospheric Ridge Summary */}
       <div className="rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-4 sm:p-5 flex items-center justify-between gap-4">

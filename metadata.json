@@ -1,6 +1,6 @@
 {
   "name": "Тэнгэр — Монгол орны цаг агаар ба утааны хяналт",
   "description": "Улаанбаатар болон Монгол орны хот, аймгуудын цаг агаар, PM2.5 утаа (AQI), дулааны зураг болон статистикийн шууд хяналтын апп.",
-  "requestFramePermissions": ["geolocation"],
+  "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -14,7 +14,14 @@ import {
   Wind,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { AirReadingPoint, AppSettings, AppTab, CityWeatherData } from '../types/weather';
+import { MONGOLIA_SOUMS } from '../data/mongoliaAimagsSoums';
+import type {
+  AirReadingPoint,
+  AppSettings,
+  AppTab,
+  CityWeatherData,
+  SoumLocation,
+} from '../types/weather';
 import {
   formatPressure,
   formatTemp,
@@ -22,12 +29,14 @@ import {
   getAqiTier,
   windDegToCompassMn,
 } from '../utils/formatters';
+import { matchesMongolianQuery } from '../utils/searchMn';
 import { WeatherIcon, WinterSunEmblem } from './WeatherIcon';
 
 interface WeatherViewProps {
   cities: CityWeatherData[];
   selectedCity: CityWeatherData;
   onSelectCity: (cityId: string) => void;
+  onSelectSoum: (soum: SoumLocation) => void;
   onNavigateTab: (tab: AppTab) => void;
   onCheckMyLocationSmoke: () => void;
   settings: AppSettings;
@@ -43,6 +52,7 @@ export function WeatherView({
   cities,
   selectedCity,
   onSelectCity,
+  onSelectSoum,
   onNavigateTab,
   onCheckMyLocationSmoke,
   settings,
@@ -87,15 +97,20 @@ export function WeatherView({
   }, []);
 
   const filteredCities = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = searchQuery.trim();
     if (!q) return cities;
-    return cities.filter(
-      (c) =>
-        c.nameMn.toLowerCase().includes(q) ||
-        c.regionMn.toLowerCase().includes(q) ||
-        c.id.toLowerCase().includes(q)
+    return cities.filter((c) =>
+      matchesMongolianQuery(q, c.nameMn, c.aimagNameMn, c.regionMn, c.id)
     );
   }, [cities, searchQuery]);
+
+  const filteredSoums = useMemo(() => {
+    const q = searchQuery.trim();
+    if (!q) return [];
+    return MONGOLIA_SOUMS.filter((s) =>
+      matchesMongolianQuery(q, s.nameMn, s.aimagNameMn, s.regionMn)
+    ).slice(0, 16);
+  }, [searchQuery]);
 
   const aqiTier = getAqiTier(selectedCity.aqi);
   const activeHour = selectedCity.hourly[selectedHourIdx] ?? selectedCity.hourly[0];
@@ -153,6 +168,10 @@ export function WeatherView({
                   onSelectCity(filteredCities[0].id);
                   setDropdownOpen(false);
                   setSearchQuery('');
+                } else if (filteredSoums[0]) {
+                  onSelectSoum(filteredSoums[0]);
+                  setDropdownOpen(false);
+                  setSearchQuery('');
                 }
               }}
               className="flex items-center gap-2.5 w-full rounded-[10px] bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-4 py-2.5 focus-within:border-light-primary dark:focus-within:border-dark-primary transition-colors"
@@ -167,8 +186,8 @@ export function WeatherView({
                   setSearchQuery(e.target.value);
                   setDropdownOpen(true);
                 }}
-                aria-label="Хот, аймаг хайх"
-                placeholder="Хот, аймаг хайх..."
+                aria-label="Аймаг, хот, сум хайх"
+                placeholder="Аймаг, сум хайх (жишээ: Хархорин, Өлгий)..."
                 autoComplete="off"
                 className="w-full bg-transparent border-0 p-0 font-body text-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:outline-none focus:ring-0"
               />
@@ -180,46 +199,78 @@ export function WeatherView({
             {dropdownOpen && (
               <div className="absolute top-full left-0 mt-2 w-full z-30 rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-2 shadow-xl flex flex-col gap-1 max-h-80 overflow-y-auto">
                 <div className="px-3 py-1.5 flex items-center justify-between text-[11px] font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  <span>Монголын станцууд</span>
+                  <span>Аймаг, сумдын станцууд ({MONGOLIA_SOUMS.length} сум)</span>
                   <span className="font-mono">UTC+8</span>
                 </div>
-                {filteredCities.length === 0 ? (
+                {filteredCities.length === 0 && filteredSoums.length === 0 ? (
                   <div className="px-3 py-4 text-center text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    «{searchQuery}» хот олдсонгүй
+                    «{searchQuery}» аймаг, сум олдсонгүй
                   </div>
                 ) : (
-                  filteredCities.map((city) => {
-                    const isSelected = city.id === selectedCity.id;
-                    return (
-                      <button
-                        key={city.id}
-                        type="button"
-                        onClick={() => {
-                          onSelectCity(city.id);
-                          setDropdownOpen(false);
-                          setSearchQuery('');
-                        }}
-                        className={`w-full flex items-center justify-between px-3 py-2.5 rounded-[10px] text-left transition-colors ${
-                          isSelected
-                            ? 'bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface'
-                            : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface'
-                        }`}
-                      >
-                        <div className="flex flex-col">
-                          <span className="font-body text-sm font-semibold">{city.nameMn}</span>
-                          <span className="font-body text-xs opacity-75">{city.regionMn}</span>
+                  <>
+                    {filteredCities.map((city) => {
+                      const isSelected = city.id === selectedCity.id;
+                      return (
+                        <button
+                          key={city.id}
+                          type="button"
+                          onClick={() => {
+                            onSelectCity(city.id);
+                            setDropdownOpen(false);
+                            setSearchQuery('');
+                          }}
+                          className={`w-full flex items-center justify-between px-3 py-2.5 rounded-[10px] text-left transition-colors ${
+                            isSelected
+                              ? 'bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface'
+                              : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface'
+                          }`}
+                        >
+                          <div className="flex flex-col">
+                            <span className="font-body text-sm font-semibold">{city.nameMn}</span>
+                            <span className="font-body text-xs opacity-75">{city.regionMn}</span>
+                          </div>
+                          <div className="flex items-center gap-3 font-mono tabular-nums">
+                            <span className={`text-xs ${getAqiTier(city.aqi).textClass}`}>
+                              {city.aqi} AQI
+                            </span>
+                            <span className="text-sm font-medium text-light-primary dark:text-dark-primary">
+                              {formatTemp(city.currentTempC, settings.tempUnit)}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+
+                    {filteredSoums.length > 0 && (
+                      <>
+                        <div className="px-3 pt-2 pb-1 text-[10px] font-label uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 mt-1">
+                          Тохирох сумууд (шууд татах)
                         </div>
-                        <div className="flex items-center gap-3 font-mono tabular-nums">
-                          <span className={`text-xs ${getAqiTier(city.aqi).textClass}`}>
-                            {city.aqi} AQI
-                          </span>
-                          <span className="text-sm font-medium text-light-primary dark:text-dark-primary">
-                            {formatTemp(city.currentTempC, settings.tempUnit)}
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })
+                        {filteredSoums.map((soum) => (
+                          <button
+                            key={soum.id}
+                            type="button"
+                            onClick={() => {
+                              onSelectSoum(soum);
+                              setDropdownOpen(false);
+                              setSearchQuery('');
+                            }}
+                            className="w-full flex items-center justify-between px-3 py-2 rounded-[10px] text-left text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors"
+                          >
+                            <div className="flex flex-col">
+                              <span className="font-body text-sm font-semibold">{soum.nameMn}</span>
+                              <span className="font-body text-xs opacity-75">
+                                {soum.aimagNameMn} · {soum.elevationM} м
+                              </span>
+                            </div>
+                            <span className="font-mono text-[11px] text-light-primary dark:text-dark-primary">
+                              Сонгох →
+                            </span>
+                          </button>
+                        ))}
+                      </>
+                    )}
+                  </>
                 )}
               </div>
             )}
@@ -516,7 +567,7 @@ export function WeatherView({
                   Агаарын чанар
                 </span>
                 <span className="font-mono text-[11px] text-light-primary dark:text-dark-primary">
-                  Байршлаар →
+                  Утааны зураг →
                 </span>
               </div>
               <div className="flex items-baseline gap-2">
@@ -634,6 +685,38 @@ export function WeatherView({
                 </span>
                 <span className="font-mono text-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">
                   {selectedCity.snowDepthCm} см
+                </span>
+              </div>
+              <div className="rounded-[10px] bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-3 flex flex-col gap-1">
+                <span className="font-label text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  PM10 (Тоосонцор)
+                </span>
+                <span className="font-mono text-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                  {selectedCity.pm10} µg/m³
+                </span>
+              </div>
+              <div className="rounded-[10px] bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-3 flex flex-col gap-1">
+                <span className="font-label text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  SO₂ / NO₂
+                </span>
+                <span className="font-mono text-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                  {selectedCity.so2} / {selectedCity.no2} µg/m³
+                </span>
+              </div>
+              <div className="rounded-[10px] bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-3 flex flex-col gap-1">
+                <span className="font-label text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  CO (Угаарын хий)
+                </span>
+                <span className="font-mono text-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                  {selectedCity.co} мг/м³
+                </span>
+              </div>
+              <div className="rounded-[10px] bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-3 flex flex-col gap-1">
+                <span className="font-label text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  O₃ (Озон)
+                </span>
+                <span className="font-mono text-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                  {selectedCity.o3} µg/m³
                 </span>
               </div>
             </div>

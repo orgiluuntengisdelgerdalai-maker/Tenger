@@ -16,7 +16,7 @@ interface NavigationShellProps {
 
 const NAV_ITEMS: { id: AppTab; label: string; icon: typeof CloudSun }[] = [
   { id: 'weather', label: 'Цаг агаар', icon: CloudSun },
-  { id: 'cities', label: 'Хотууд', icon: Building2 },
+  { id: 'cities', label: 'Аймаг, сум', icon: Building2 },
   { id: 'map', label: 'Зураг', icon: MapIcon },
   { id: 'aqi', label: 'Утаа', icon: Wind },
   { id: 'stats', label: 'Статистик', icon: BarChart3 },

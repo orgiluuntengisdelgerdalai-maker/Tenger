@@ -31,10 +31,43 @@ export interface DailyForecast {
   windMaxKmh: number;
 }
 
+export type MongoliaRegionId = 'ub' | 'central' | 'khangai' | 'west' | 'east' | 'gobi';
+
+export interface AimagDefinition {
+  id: string;
+  nameMn: string;
+  centerNameMn: string;
+  regionId: MongoliaRegionId;
+  regionMn: string;
+  lat: number;
+  lon: number;
+  elevationM: number;
+  isCapital?: boolean;
+}
+
+export interface SoumLocation {
+  id: string;
+  nameMn: string;
+  aimagId: string;
+  aimagNameMn: string;
+  regionId: MongoliaRegionId;
+  regionMn: string;
+  lat: number;
+  lon: number;
+  elevationM: number;
+  isAimagCenter?: boolean;
+  isCapital?: boolean;
+}
+
 export interface CityWeatherData {
   id: string;
   nameMn: string;
   regionMn: string;
+  aimagId?: string;
+  aimagNameMn?: string;
+  regionId?: MongoliaRegionId;
+  isAimagCenter?: boolean;
+  isSoum?: boolean;
   lat: number;
   lon: number;
   elevationM: number;

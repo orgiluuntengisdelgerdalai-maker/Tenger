@@ -6,11 +6,23 @@ import { NavigationShell } from './components/NavigationShell';
 import { SettingsView } from './components/SettingsView';
 import { StatsView } from './components/StatsView';
 import { WeatherView } from './components/WeatherView';
-import { BASE_UB_DISTRICTS, INITIAL_MONGOLIA_CITIES } from './data/mongoliaData';
+import {
+  BASE_UB_DISTRICTS,
+  buildFallbackCityFromSoum,
+  INITIAL_MONGOLIA_CITIES,
+} from './data/mongoliaData';
 import './firebase';
+import { useLocationSmoke } from './hooks/useLocationSmoke';
 import { fetchAirFromBackend, type AirFetchResult } from './services/airApi';
-import { fetchMongoliaLiveWeather } from './services/weatherApi';
-import type { AirApiResponse, AppSettings, AppTab, CityWeatherData, DistrictStation } from './types/weather';
+import { fetchLocationsWeatherAndAir, fetchMongoliaLiveWeather } from './services/weatherApi';
+import type {
+  AirApiResponse,
+  AppSettings,
+  AppTab,
+  CityWeatherData,
+  DistrictStation,
+  SoumLocation,
+} from './types/weather';
 import { getUlaanbaatarNow } from './utils/formatters';
 
 const SETTINGS_STORAGE_KEY = 'tenger_settings_v1';
@@ -57,6 +69,7 @@ export function App() {
   const [pinnedCityIds, setPinnedCityIds] = useState<string[]>(loadInitialPinned);
 
   const [cities, setCities] = useState<CityWeatherData[]>(INITIAL_MONGOLIA_CITIES);
+  const [customLocations, setCustomLocations] = useState<Record<string, CityWeatherData>>({});
   const [districts, setDistricts] = useState<DistrictStation[]>(BASE_UB_DISTRICTS);
   const [airResult, setAirResult] = useState<AirFetchResult | null>(null);
   const [selectedCityId, setSelectedCityId] = useState<string>('ulaanbaatar');
@@ -66,7 +79,8 @@ export function App() {
   const [updatedAtMn, setUpdatedAtMn] = useState<string>('11:51 УБ');
   const [clock, setClock] = useState(() => getUlaanbaatarNow());
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState<boolean>(false);
-  const [autoGpsRequestId, setAutoGpsRequestId] = useState<number>(0);
+
+  const locationSmoke = useLocationSmoke(airResult?.data.stations ?? []);
 
   // Listen for Google Maps Platform Demo Key quota exhaustion
   useEffect(() => {
@@ -142,18 +156,35 @@ export function App() {
     );
   }, []);
 
-  const selectedCity = cities.find((c) => c.id === selectedCityId) ?? cities[0];
+  const selectedCity =
+    cities.find((c) => c.id === selectedCityId) ?? customLocations[selectedCityId] ?? cities[0];
   const ubCity = cities.find((c) => c.id === 'ulaanbaatar') ?? cities[0];
   const airData: AirApiResponse | null = airResult?.data ?? null;
 
-  const handleOpenDashboardForCity = useCallback((cityId: string) => {
-    setSelectedCityId(cityId);
+  const handleSelectLocationData = useCallback((city: CityWeatherData) => {
+    setCustomLocations((prev) => ({ ...prev, [city.id]: city }));
+    setSelectedCityId(city.id);
+  }, []);
+
+  const handleOpenDashboardForLocation = useCallback((city: CityWeatherData) => {
+    setCustomLocations((prev) => ({ ...prev, [city.id]: city }));
+    setSelectedCityId(city.id);
     setActiveTab('weather');
+  }, []);
+
+  const handleSelectSoum = useCallback(async (soum: SoumLocation) => {
+    const immediate = buildFallbackCityFromSoum(soum);
+    setCustomLocations((prev) => ({ ...prev, [immediate.id]: immediate }));
+    setSelectedCityId(immediate.id);
+
+    const [liveSoum] = await fetchLocationsWeatherAndAir([soum]);
+    if (liveSoum) {
+      setCustomLocations((prev) => ({ ...prev, [liveSoum.id]: liveSoum }));
+    }
   }, []);
 
   const handleCheckMyLocationSmoke = useCallback(() => {
     setActiveTab('aqi');
-    setAutoGpsRequestId((n) => n + 1);
   }, []);
 
   return (
@@ -192,6 +223,7 @@ export function App() {
             cities={cities}
             selectedCity={selectedCity}
             onSelectCity={setSelectedCityId}
+            onSelectSoum={(soum) => void handleSelectSoum(soum)}
             onNavigateTab={setActiveTab}
             onCheckMyLocationSmoke={handleCheckMyLocationSmoke}
             settings={settings}
@@ -210,8 +242,8 @@ export function App() {
             selectedCity={selectedCity}
             pinnedCityIds={pinnedCityIds}
             onTogglePin={handleTogglePin}
-            onSelectCity={setSelectedCityId}
-            onOpenDashboard={handleOpenDashboardForCity}
+            onSelectLocationData={handleSelectLocationData}
+            onOpenDashboardForLocation={handleOpenDashboardForLocation}
             settings={settings}
             updatedAtMn={updatedAtMn}
           />
@@ -221,8 +253,10 @@ export function App() {
           <MapView
             cities={cities}
             selectedCity={selectedCity}
-            onSelectCity={setSelectedCityId}
-            onOpenDashboard={handleOpenDashboardForCity}
+            airResult={airResult}
+            locationSmoke={locationSmoke}
+            onSelectLocationData={handleSelectLocationData}
+            onOpenDashboardForLocation={handleOpenDashboardForLocation}
             settings={settings}
             isLive={isLive}
           />
@@ -232,10 +266,10 @@ export function App() {
           <AirQualityView
             ubCity={ubCity}
             airResult={airResult}
+            locationSmoke={locationSmoke}
             settings={settings}
             isLoading={isLoading}
             updatedAtMn={updatedAtMn}
-            autoGpsRequestId={autoGpsRequestId}
             onRefresh={() => void loadWeather(true)}
           />
         )}

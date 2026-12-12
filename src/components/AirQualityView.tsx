@@ -2,35 +2,25 @@ import {
   Activity,
   ArrowDownRight,
   ArrowUpRight,
-  Crosshair,
   Footprints,
-  LocateFixed,
-  MapPin,
   RefreshCw,
   ShieldAlert,
   Wind,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import type { LocationSmokeController } from '../hooks/useLocationSmoke';
 import type { AirFetchResult } from '../services/airApi';
-import { fetchLocationEnrichment, type LocationEnrichment } from '../services/locationAirApi';
 import type { AppSettings, CityWeatherData, WaqiStation } from '../types/weather';
 import { formatWind, getAqiTier, windDegToCompassMn } from '../utils/formatters';
-import {
-  estimateLocalSmoke,
-  formatDistanceMn,
-  UB_CENTER,
-  UB_PRESET_LOCATIONS,
-  type UbPresetLocation,
-} from '../utils/geoSmoke';
-import { UlaanbaatarSmokeMap } from './UlaanbaatarSmokeMap';
+import { UbLocationSmokePanel } from './UbLocationSmokePanel';
 
 interface AirQualityViewProps {
   ubCity: CityWeatherData;
   airResult: AirFetchResult | null;
+  locationSmoke: LocationSmokeController;
   settings: AppSettings;
   isLoading: boolean;
   updatedAtMn: string;
-  autoGpsRequestId?: number;
   onRefresh: () => void;
 }
 
@@ -52,36 +42,15 @@ function formatUbTime(isoStr: string): string {
 export function AirQualityView({
   ubCity,
   airResult,
+  locationSmoke,
   settings,
   isLoading,
   updatedAtMn,
-  autoGpsRequestId = 0,
   onRefresh,
 }: AirQualityViewProps) {
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
   const [selectedStationUid, setSelectedStationUid] = useState<number | null>(null);
   const [selectedHistoryIdx, setSelectedHistoryIdx] = useState<number | null>(null);
-
-  const [targetCoord, setTargetCoord] = useState<{
-    lat: number;
-    lng: number;
-    label: string;
-    isGps: boolean;
-    accuracyM?: number;
-  }>({
-    lat: UB_CENTER.lat,
-    lng: UB_CENTER.lng,
-    label: 'Сүхбаатарын талбай (Төв цэг)',
-    isGps: false,
-  });
-  const [panTrigger, setPanTrigger] = useState(0);
-  const [geoLoading, setGeoLoading] = useState(false);
-  const [geoError, setGeoError] = useState<string | null>(null);
-  const [enrichment, setEnrichment] = useState<LocationEnrichment | null>(null);
-  const [enrichmentLoading, setEnrichmentLoading] = useState(false);
-
-  const enrichReqIdRef = useRef(0);
-  const handledAutoGpsRef = useRef(0);
 
   const airData = airResult?.data;
   const stations = airData?.stations ?? [];
@@ -91,126 +60,9 @@ export function AirQualityView({
   const dirtiest3 = airData?.dirtiest3 ?? [];
   const history = airData?.history ?? [];
 
-  const loadEnrichmentForPoint = useCallback(async (lat: number, lng: number) => {
-    const reqId = ++enrichReqIdRef.current;
-    setEnrichmentLoading(true);
-    const res = await fetchLocationEnrichment(lat, lng);
-    if (reqId === enrichReqIdRef.current) {
-      setEnrichment(res);
-      setEnrichmentLoading(false);
-    }
-  }, []);
-
-  const handleDetectMyLocation = useCallback(() => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setGeoError('Энэ хөтөч байршил тодорхойлох үйлчилгээг дэмжихгүй байна.');
-      return;
-    }
-
-    setGeoLoading(true);
-    setGeoError(null);
-
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        const accuracyM = Number.isFinite(pos.coords.accuracy)
-          ? Math.round(pos.coords.accuracy)
-          : undefined;
-
-        setTargetCoord({
-          lat,
-          lng,
-          label: 'Таны одоогийн байршил (GPS)',
-          isGps: true,
-          accuracyM,
-        });
-        setPanTrigger((n) => n + 1);
-        setGeoLoading(false);
-        void loadEnrichmentForPoint(lat, lng);
-      },
-      (err) => {
-        setGeoLoading(false);
-        if (err.code === 1) {
-          setGeoError(
-            'Байршил авах зөвшөөрөл олгогдоогүй байна. Хөтчийн зөвшөөрлийг нээх эсвэл газрын зураг дээр дарж шалгана уу.'
-          );
-        } else if (err.code === 2) {
-          setGeoError('Төхөөрөмжийн байршил тодорхойлогдсонгүй. Доорх цэгүүдээс сонгоно уу.');
-        } else {
-          setGeoError('Байршил тодорхойлох хугацаа хэтэрлээ. Дахин оролдоно уу.');
-        }
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 60000,
-      }
-    );
-  }, [loadEnrichmentForPoint]);
-
-  useEffect(() => {
-    if (autoGpsRequestId > 0 && autoGpsRequestId !== handledAutoGpsRef.current) {
-      handledAutoGpsRef.current = autoGpsRequestId;
-      handleDetectMyLocation();
-    }
-  }, [autoGpsRequestId, handleDetectMyLocation]);
-
-  const handleSelectPreset = useCallback(
-    (preset: UbPresetLocation) => {
-      setGeoError(null);
-      setTargetCoord({
-        lat: preset.lat,
-        lng: preset.lng,
-        label: `${preset.nameMn} (${preset.zoneMn})`,
-        isGps: false,
-      });
-      setPanTrigger((n) => n + 1);
-      void loadEnrichmentForPoint(preset.lat, preset.lng);
-    },
-    [loadEnrichmentForPoint]
-  );
-
-  const handleSelectMapCoordinate = useCallback(
-    (lat: number, lng: number) => {
-      setGeoError(null);
-      setTargetCoord({
-        lat,
-        lng,
-        label: 'Газрын зураг дээр сонгосон цэг',
-        isGps: false,
-      });
-      void loadEnrichmentForPoint(lat, lng);
-    },
-    [loadEnrichmentForPoint]
-  );
-
   const handleSelectStationMarker = useCallback((station: WaqiStation) => {
     setSelectedStationUid(station.uid);
   }, []);
-
-  const localEstimate = useMemo(
-    () =>
-      estimateLocalSmoke(
-        targetCoord.lat,
-        targetCoord.lng,
-        stations,
-        enrichment?.googleAir?.aqi ?? null,
-        enrichment?.googleAir?.pm25 ?? null
-      ),
-    [targetCoord.lat, targetCoord.lng, stations, enrichment]
-  );
-
-  const localTier = getAqiTier(localEstimate.estimatedAqi);
-
-  const resolvedLocationName = useMemo(() => {
-    if (enrichment?.district && enrichment?.address) {
-      return `${enrichment.district} · ${enrichment.address}`;
-    }
-    if (enrichment?.address) return enrichment.address;
-    if (enrichment?.district) return enrichment.district;
-    return targetCoord.label;
-  }, [enrichment, targetCoord.label]);
 
   const filteredStations = useMemo(() => {
     if (levelFilter === 'all') return stations;
@@ -294,175 +146,12 @@ export function AirQualityView({
         )}
 
         {/* My Location Air Pollution Analyzer + Interactive Ulaanbaatar Google Map */}
-        <section
-          aria-label="Миний байршлаар утаа тодорхойлох"
-          className="rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-5 lg:p-6 flex flex-col gap-5"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex flex-col gap-0.5">
-              <span className="font-label text-xs font-semibold uppercase tracking-wider text-light-primary dark:text-dark-primary flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
-                Миний байршлаар утаа тодорхойлох
-              </span>
-              <span className="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                GPS байршил эсвэл газрын зураг дээрх дурын цэгээр Улаанбаатарын утаажилтыг тооцоолно
-              </span>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleDetectMyLocation}
-              disabled={geoLoading}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary px-4 py-2 font-label text-xs font-semibold whitespace-nowrap shrink-0 hover:opacity-90 transition-opacity disabled:opacity-60"
-            >
-              {geoLoading ? (
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <LocateFixed className="w-3.5 h-3.5" aria-hidden="true" />
-              )}
-              <span>{geoLoading ? 'Байршил авч байна...' : 'Миний байршлыг авах'}</span>
-            </button>
-          </div>
-
-          {/* Preset Ulaanbaatar Neighborhood Chips */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            {UB_PRESET_LOCATIONS.map((preset) => {
-              const isSelected =
-                !targetCoord.isGps &&
-                Math.abs(targetCoord.lat - preset.lat) < 0.001 &&
-                Math.abs(targetCoord.lng - preset.lng) < 0.001;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => handleSelectPreset(preset)}
-                  className={`px-3 py-1.5 rounded-full font-label text-xs font-medium whitespace-nowrap shrink-0 border transition-colors ${
-                    isSelected
-                      ? 'bg-light-primary/15 dark:bg-dark-primary/20 border-light-primary dark:border-dark-primary text-light-primary dark:text-dark-primary font-semibold'
-                      : 'bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
-                  }`}
-                >
-                  {preset.nameMn}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* GPS Permission / Lookup Error Notice */}
-          {geoError && (
-            <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-2.5 text-xs text-light-on-surface dark:text-dark-on-surface">
-              {geoError}
-            </div>
-          )}
-
-          {/* Outside Ulaanbaatar Warning with Quick Return to UB */}
-          {!localEstimate.insideUb && (
-            <div className="rounded-xl bg-sky-500/10 border border-sky-500/30 px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-light-on-surface dark:text-dark-on-surface">
-              <span>
-                Таны сонгосон байршил Улаанбаатараас{' '}
-                <strong className="font-mono">
-                  {formatDistanceMn(localEstimate.distanceFromUbKm)}
-                </strong>{' '}
-                зайд байна.
-              </span>
-              <button
-                type="button"
-                onClick={() => handleSelectPreset(UB_PRESET_LOCATIONS[0])}
-                className="font-label font-semibold text-light-primary dark:text-dark-primary hover:underline whitespace-nowrap shrink-0 self-start sm:self-auto"
-              >
-                Улаанбаатарын төв рүү шилжих →
-              </button>
-            </div>
-          )}
-
-          {/* Local Location AQI Result Card */}
-          <div className="rounded-[14px] bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-4 sm:p-5 flex flex-col gap-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex flex-col gap-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <Crosshair className="w-4 h-4 text-light-primary dark:text-dark-primary shrink-0" aria-hidden="true" />
-                  <span className="font-label text-sm font-semibold text-light-on-surface dark:text-dark-on-surface truncate">
-                    {enrichmentLoading ? 'Хаяг тодорхойлж байна...' : resolvedLocationName}
-                  </span>
-                </div>
-                <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                  {targetCoord.lat.toFixed(4)}°N · {targetCoord.lng.toFixed(4)}°E
-                  {targetCoord.accuracyM ? ` · Нарийвчлал ±${targetCoord.accuracyM} м` : ''}
-                </span>
-                <span className="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
-                  {localEstimate.methodLabelMn}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-3 shrink-0">
-                <div className="text-right">
-                  <span className="font-display text-4xl font-semibold text-light-on-surface dark:text-dark-on-surface tabular-nums block leading-none">
-                    {localEstimate.estimatedAqi}
-                  </span>
-                  <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                    PM2.5 ~{localEstimate.approxPm25} µg/m³
-                  </span>
-                </div>
-                <span
-                  className={`inline-flex items-center rounded-full px-3 py-1 font-label text-xs font-semibold whitespace-nowrap ${localTier.badgeClass}`}
-                >
-                  {localEstimate.levelMn}
-                </span>
-              </div>
-            </div>
-
-            {/* Nearest 3 Stations by Distance */}
-            {localEstimate.nearbyStations.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant">
-                {localEstimate.nearbyStations.map((st, idx) => (
-                  <button
-                    key={`near-${st.uid}`}
-                    type="button"
-                    onClick={() => setSelectedStationUid(st.uid)}
-                    className="rounded-[10px] bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 flex items-center justify-between gap-2 text-left hover:border-light-primary dark:hover:border-dark-primary transition-colors"
-                  >
-                    <div className="min-w-0">
-                      <span className="font-label text-xs font-semibold text-light-on-surface dark:text-dark-on-surface block truncate">
-                        {idx === 0 ? 'Хамгийн ойр: ' : ''}
-                        {st.name}
-                      </span>
-                      <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                        {formatDistanceMn(st.distanceKm)} зайтай
-                      </span>
-                    </div>
-                    <span
-                      className={`font-mono text-sm font-semibold tabular-nums shrink-0 ${getAqiTier(st.aqi).textClass}`}
-                    >
-                      {st.aqi}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <p className="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Зөвлөмж: {localTier.adviceShortMn}
-            </p>
-          </div>
-
-          {/* Interactive Google Map of Ulaanbaatar */}
-          <div className="flex flex-col gap-2">
-            <UlaanbaatarSmokeMap
-              userLat={targetCoord.lat}
-              userLng={targetCoord.lng}
-              locationLabel={resolvedLocationName}
-              localAqi={localEstimate.estimatedAqi}
-              stations={stations}
-              selectedStationUid={selectedStationUid}
-              panTrigger={panTrigger}
-              onSelectCoordinate={handleSelectMapCoordinate}
-              onSelectStation={handleSelectStationMarker}
-            />
-            <span className="font-body text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Зөвлөгөө: Газрын зураг дээр дурын гудамж эсвэл хороолол дээр дарж тухайн цэгийн утаажилтыг шууд тодорхойлно уу.
-            </span>
-          </div>
-        </section>
+        <UbLocationSmokePanel
+          locationSmoke={locationSmoke}
+          stations={stations}
+          selectedStationUid={selectedStationUid}
+          onSelectStation={handleSelectStationMarker}
+        />
 
         {/* Hero Valley AQI Overview */}
         <section
