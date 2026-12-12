@@ -1,0 +1,771 @@
+<!DOCTYPE html><html lang="mn" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ulaanbaatar Weather — Tenger</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#34D399',
+        'on-success': '#052E16',
+        'warning': '#FBBF24',
+        'on-warning': '#451A03',
+        'light-primary': '#00668A',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#38BDF8',
+        'light-on-primary-container': '#004965',
+        'light-secondary': '#855300',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FEA619',
+        'light-on-secondary-container': '#684000',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F9F9FF',
+        'light-on-background': '#171C25',
+        'light-surface': '#F9F9FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F0F3FF',
+        'light-surface-container': '#EAEEFB',
+        'light-surface-container-high': '#E4E8F5',
+        'light-surface-container-highest': '#DEE2F0',
+        'light-on-surface': '#171C25',
+        'light-on-surface-variant': '#3E484F',
+        'light-outline': '#6E7980',
+        'light-outline-variant': '#BDC8D1',
+        'dark-primary': '#8ED5FF',
+        'dark-on-primary': '#00354A',
+        'dark-primary-container': '#38BDF8',
+        'dark-on-primary-container': '#004965',
+        'dark-secondary': '#FFB95F',
+        'dark-on-secondary': '#472A00',
+        'dark-secondary-container': '#EE9800',
+        'dark-on-secondary-container': '#5B3800',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#090E17',
+        'dark-on-background': '#DEE2F0',
+        'dark-surface': '#0E131D',
+        'dark-surface-container-lowest': '#090E17',
+        'dark-surface-container-low': '#171C25',
+        'dark-surface-container': '#1B2029',
+        'dark-surface-container-high': '#252A34',
+        'dark-surface-container-highest': '#30353F',
+        'dark-on-surface': '#DEE2F0',
+        'dark-on-surface-variant': '#BDC8D1',
+        'dark-outline': '#87929A',
+        'dark-outline-variant': '#3E484F',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+      },
+      fontFamily: {
+        'display': ['"Sora"', 'sans-serif'],
+        'headline': ['"Sora"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-xl': ['72px', { lineHeight: '76px', letterSpacing: '-2.0px', fontWeight: '600' }],
+        'display-xl-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-1.0px', fontWeight: '600' }],
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.75px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.6px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '250ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@400;500;600&amp;family=Sora:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-dark-background text-dark-on-background font-body antialiased selection:bg-dark-primary selection:text-dark-on-primary">
+
+  <div class="min-h-[1024px] w-full max-w-7xl mx-auto p-md lg:p-lg grid grid-cols-1 lg:grid-cols-12 gap-lg items-start" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Navigation Rail -->
+    <aside class="lg:col-span-1 bg-dark-surface-container-low border border-dark-outline-variant rounded-lg p-md flex lg:flex-col items-center justify-between lg:min-h-[1024px] gap-lg" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+      <div class="flex lg:flex-col items-center gap-lg w-full">
+        <!-- Brand Mark -->
+        <a href="#top" class="flex flex-col items-center gap-xs group" aria-label="Тэнгэр — Улаанбаатарын цаг агаар">
+          <div class="w-11 h-11 rounded-DEFAULT bg-dark-surface-container-high border border-dark-outline-variant flex items-center justify-center text-dark-primary transition-colors duration-state-change ease-state-change group-hover:border-dark-primary">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 14.5C7.5 14.5 9.5 11.5 13 11.5C16.5 11.5 18 14 20 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+              <path d="M4 18.5C8 18.5 10.5 16.5 14 16.5C17 16.5 18.5 18 20 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity="0.6"></path>
+              <circle cx="15.5" cy="7.5" r="3" fill="#FFB95F"></circle>
+            </svg>
+          </div>
+          <span class="font-label text-label-sm text-dark-on-surface-variant hidden lg:block" data-design-text-token="label-sm">Тэнгэр</span>
+        </a>
+
+        <!-- Navigation Links -->
+        <nav aria-label="Primary navigation" class="flex lg:flex-col items-center gap-sm w-full justify-center">
+          <a href="#weather" aria-current="page" class="flex flex-col items-center justify-center gap-xs w-16 py-sm rounded-DEFAULT bg-dark-surface-container-high border border-dark-primary text-dark-primary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;">partly_cloudy_day</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Цаг агаар</span>
+          </a>
+          <button type="button" id="nav-cities-btn" class="flex flex-col items-center justify-center gap-xs w-16 py-sm rounded-DEFAULT text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-lg">location_city</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Хотууд</span>
+          </button>
+          <button type="button" class="flex flex-col items-center justify-center gap-xs w-16 py-sm rounded-DEFAULT text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-lg">map</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Зураг</span>
+          </button>
+          <a href="../air-quality-desktop/AirQualityDesktop.html" class="flex flex-col items-center justify-center gap-xs w-16 py-sm rounded-DEFAULT text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-lg">aq</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Утаа</span>
+          </a>
+          <button type="button" class="flex flex-col items-center justify-center gap-xs w-16 py-sm rounded-DEFAULT text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-lg">tune</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Тохиргоо</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Temperature Unit Switcher -->
+      <div class="flex lg:flex-col items-center gap-xs bg-dark-surface-container border border-dark-outline-variant rounded-full p-xs" role="group" aria-label="Temperature unit">
+        <button type="button" id="unit-c" class="w-8 h-8 rounded-full bg-dark-primary text-dark-on-primary font-mono text-mono-sm flex items-center justify-center transition-colors duration-state-change ease-state-change" aria-pressed="true">°C</button>
+        <button type="button" id="unit-f" class="w-8 h-8 rounded-full text-dark-on-surface-variant hover:text-dark-on-surface font-mono text-mono-sm flex items-center justify-center transition-colors duration-state-change ease-state-change" aria-pressed="false">°F</button>
+      </div>
+    </aside>
+
+    <!-- Primary Main Column -->
+    <main class="lg:col-span-7 flex flex-col gap-lg">
+
+      <!-- Top Search & Station Bar -->
+      <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-md relative">
+        <!-- COMPONENT: searchbar-standard -->
+        <form data-component-id="searchbar-standard" data-component-type="searchbar" data-component-variant="standard" role="search" id="city-search-form" class="flex items-center gap-sm w-full sm:max-w-md rounded-DEFAULT bg-dark-surface-container-low border border-dark-outline-variant px-md py-sm focus-within:border-dark-primary transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-title-lg text-dark-on-surface-variant" aria-hidden="true">search</span>
+          <input id="search-input-01" type="search" aria-label="Search for cities or aimags" placeholder="Хот, аймаг хайх..." autocomplete="off" class="w-full bg-transparent border-0 p-0 font-body text-body-md text-dark-on-surface placeholder:text-dark-outline focus:ring-0">
+          <button type="submit" aria-label="Submit search" class="font-mono text-mono-sm text-dark-on-surface-variant bg-dark-surface-container px-sm py-xs rounded-sm border border-dark-outline-variant shrink-0">
+            <span data-design-text-token="mono-sm">⌘K</span>
+          </button>
+        </form>
+
+        <!-- Station Live Status & Local Time -->
+        <div class="flex items-center gap-sm shrink-0">
+          <!-- COMPONENT: badge-status -->
+          <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-xs rounded-full bg-dark-surface-container-low border border-dark-outline-variant px-sm py-xs text-dark-on-surface">
+            <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+            <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">ШУУД · 1,350М</span>
+          </span>
+          <span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">11:51 УБ · 12/04</span>
+        </div>
+
+        <!-- Quick City Switcher Dropdown (Hidden by default) -->
+        <div id="city-dropdown" class="hidden absolute top-full left-0 mt-sm w-full sm:max-w-md z-20 rounded-lg bg-dark-surface-container border border-dark-outline-variant p-sm flex flex-col gap-xs">
+          <div class="px-sm py-xs flex items-center justify-between">
+            <span class="font-label text-label-sm uppercase text-dark-on-surface-variant">Монголын станцууд</span>
+            <span class="font-mono text-mono-sm text-dark-outline">UTC+8</span>
+          </div>
+          <button type="button" data-city="Ulaanbaatar" class="city-option flex items-center justify-between px-sm py-sm rounded-sm bg-dark-surface-container-high text-dark-on-surface hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+            <span class="font-body text-body-md font-medium">Улаанбаатар · Нийслэл</span>
+            <span class="font-mono text-mono-md text-dark-primary tabular-nums">-19°</span>
+          </button>
+          <button type="button" data-city="Darkhan" class="city-option flex items-center justify-between px-sm py-sm rounded-sm text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="font-body text-body-md">Дархан · Сэлэнгийн сав</span>
+            <span class="font-mono text-mono-md text-dark-on-surface tabular-nums">-21°</span>
+          </button>
+          <button type="button" data-city="Erdenet" class="city-option flex items-center justify-between px-sm py-sm rounded-sm text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="font-body text-body-md">Эрдэнэт · Орхон</span>
+            <span class="font-mono text-mono-md text-dark-on-surface tabular-nums">-17°</span>
+          </button>
+          <button type="button" data-city="Dalanzadgad" class="city-option flex items-center justify-between px-sm py-sm rounded-sm text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="font-body text-body-md">Даланзадгад · Өмнөговь</span>
+            <span class="font-mono text-mono-md text-dark-on-surface tabular-nums">-9°</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Hero Current Weather Card -->
+      <section aria-label="Current weather in Ulaanbaatar" class="relative overflow-hidden rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-lg lg:p-xl">
+        <!-- Generated Atmospheric Bogd Khan Winter Sky Backdrop -->
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrAL2P043XXsQB7C1D0Vzx7l8m2Hjpkx8ymLNRg3WPLVxEh_kZAVymSL7eCAwyy1SxU0Hrjoj-9NVPprDDMnAc-HYsb0NhF6spQXJNHKZyfAt5evvk7RgKyYSxrKDIIdRyYfbBNBno0BTIfgU1514TI_XTAhjg4Xz6900KG79FtkacO96nBaqXdQibV0S9cTCU1iyx7dwbTWjY2sKy8CVUFN-sxCC2MIAraDCT7Rq_z-PQQQGG-T_xKdggImeN1-eA" alt="Snow-dusted Bogd Khan mountains under a crisp winter sky in Ulaanbaatar" class="absolute inset-0 w-full h-full object-cover object-right opacity-40 pointer-events-none">
+        <!-- Directional Scrim for Crisp Typography Contrast -->
+        <div class="absolute inset-0 bg-gradient-to-r from-dark-surface-container-lowest via-dark-surface-container-low/90 to-transparent pointer-events-none"></div>
+
+        <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-lg">
+          <div class="flex flex-col gap-md">
+            <div class="flex flex-col gap-xs">
+              <div class="flex items-center gap-sm">
+                <h1 id="hero-city" class="font-headline text-display-lg-mobile lg:text-display-lg text-dark-on-surface" data-design-text-token="display-lg">Улаанбаатар</h1>
+                <span class="font-mono text-mono-sm text-dark-primary bg-dark-surface-container-high border border-dark-outline-variant rounded-full px-sm py-xs">MN</span>
+              </div>
+              <p id="hero-subtitle" class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">
+                Өвлийн цэлмэг тэнгэр · Цас орох магадлал: 5%
+              </p>
+            </div>
+
+            <div class="flex items-end gap-lg">
+              <!-- COMPONENT: typography-display -->
+              <span id="hero-temp" data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display-xl" data-temp-c="-19" class="font-display text-display-xl-mobile lg:text-display-xl text-dark-on-surface tabular-nums">-19°</span>
+
+              <div class="flex flex-col gap-xs pb-xs">
+                <span class="font-mono text-mono-md text-dark-on-surface tabular-nums">
+                  H: <span class="temp-val" data-temp-c="-14">-14°</span> · L: <span class="temp-val" data-temp-c="-24">-24°</span>
+                </span>
+                <span class="font-body text-body-md text-dark-secondary">
+                  Мэдрэгдэх нь <span class="temp-val font-mono" data-temp-c="-25">-25°</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bespoke Crisp Winter Sun & Frost Halo Illustration -->
+          <div class="flex sm:flex-col items-center sm:items-end justify-between gap-sm shrink-0">
+            <div class="w-28 h-28 lg:w-32 lg:h-32 flex items-center justify-center">
+              <svg viewBox="0 0 120 120" class="w-full h-full" fill="none" aria-label="Clear winter sun">
+                <defs>
+                  <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#FFB95F" stop-opacity="0.35"></stop>
+                    <stop offset="70%" stop-color="#38BDF8" stop-opacity="0.08"></stop>
+                    <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"></stop>
+                  </radialGradient>
+                  <linearGradient id="sunCore" x1="25%" y1="15%" x2="75%" y2="85%">
+                    <stop offset="0%" stop-color="#FFE0A3"></stop>
+                    <stop offset="55%" stop-color="#FFB95F"></stop>
+                    <stop offset="100%" stop-color="#EE9800"></stop>
+                  </linearGradient>
+                </defs>
+                <circle cx="60" cy="60" r="54" fill="url(#sunGlow)"></circle>
+                <!-- Crisp Frost Halo Ring -->
+                <circle cx="60" cy="60" r="38" stroke="#8ED5FF" stroke-width="1" stroke-dasharray="3 5" opacity="0.55"></circle>
+                <!-- Sun Rays -->
+                <g stroke="#FFB95F" stroke-width="2.5" stroke-linecap="round">
+                  <line x1="60" y1="12" x2="60" y2="20"></line>
+                  <line x1="60" y1="100" x2="60" y2="108"></line>
+                  <line x1="12" y1="60" x2="20" y2="60"></line>
+                  <line x1="100" y1="60" x2="108" y2="60"></line>
+                  <line x1="26" y1="26" x2="32" y2="32"></line>
+                  <line x1="88" y1="88" x2="94" y2="94"></line>
+                  <line x1="94" y1="26" x2="88" y2="32"></line>
+                  <line x1="32" y1="88" x2="26" y2="94"></line>
+                </g>
+                <circle cx="60" cy="60" r="24" fill="url(#sunCore)"></circle>
+              </svg>
+            </div>
+            <div class="text-right">
+              <span class="font-label text-label-md text-dark-on-surface block">Богд ханы хөндий</span>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant">47.92°N · 106.91°E</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Today's Hourly Forecast -->
+      <section aria-label="Today&#39;s hourly forecast" class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-lg flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-sm">
+          <h2 class="font-label text-label-sm uppercase text-dark-on-surface-variant" data-design-text-token="label-sm">ӨНӨӨДРИЙН МЭДЭЭ</h2>
+          <span class="font-mono text-mono-sm text-dark-primary">06:00 – 21:00 УБ</span>
+        </div>
+
+        <!-- Subtle Temperature Trend Curve -->
+        <div class="w-full px-md hidden sm:block" aria-hidden="true">
+          <svg viewBox="0 0 600 44" class="w-full h-11 overflow-visible" fill="none">
+            <defs>
+              <linearGradient id="curveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#8ED5FF"></stop>
+                <stop offset="55%" stop-color="#FFB95F"></stop>
+                <stop offset="100%" stop-color="#8ED5FF"></stop>
+              </linearGradient>
+            </defs>
+            <path d="M 45 36 C 95 34, 120 26, 155 24 C 195 21, 230 12, 265 10 C 305 8, 340 6, 375 8 C 415 11, 450 20, 485 22 C 520 24, 540 30, 560 32" stroke="url(#curveGrad)" stroke-width="2.5" stroke-linecap="round"></path>
+            <circle cx="45" cy="36" r="3.5" fill="#8ED5FF"></circle>
+            <circle cx="155" cy="24" r="3.5" fill="#8ED5FF"></circle>
+            <circle cx="265" cy="10" r="4" fill="#FFB95F" stroke="#0E131D" stroke-width="1.5"></circle>
+            <circle cx="375" cy="8" r="4" fill="#FFB95F" stroke="#0E131D" stroke-width="1.5"></circle>
+            <circle cx="485" cy="22" r="3.5" fill="#8ED5FF"></circle>
+            <circle cx="560" cy="32" r="3.5" fill="#8ED5FF"></circle>
+          </svg>
+        </div>
+
+        <!-- 6-Slot Hourly Grid -->
+        <div class="grid grid-cols-3 sm:grid-cols-6 gap-sm" id="hourly-grid">
+          <!-- 06:00 -->
+          <button type="button" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="hourly-slot rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex flex-col items-center gap-sm transition-colors duration-state-change ease-state-change hover:bg-dark-surface-container-high">
+            <span class="font-mono text-mono-sm text-dark-on-surface-variant" data-design-text-token="mono-sm">06:00</span>
+            <span class="material-symbols-outlined text-headline-md text-dark-primary">nights_stay</span>
+            <span class="font-headline text-title-lg text-dark-on-surface tabular-nums temp-val" data-temp-c="-24" data-design-text-token="title-lg">-24°</span>
+            <span class="font-mono text-mono-sm text-dark-outline">8 km/h</span>
+          </button>
+
+          <!-- 09:00 -->
+          <button type="button" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="hourly-slot rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex flex-col items-center gap-sm transition-colors duration-state-change ease-state-change hover:bg-dark-surface-container-high">
+            <span class="font-mono text-mono-sm text-dark-on-surface-variant" data-design-text-token="mono-sm">09:00</span>
+            <span class="material-symbols-outlined text-headline-md text-dark-secondary" style="font-variation-settings: &#39;FILL&#39; 1;">wb_sunny</span>
+            <span class="font-headline text-title-lg text-dark-on-surface tabular-nums temp-val" data-temp-c="-21" data-design-text-token="title-lg">-21°</span>
+            <span class="font-mono text-mono-sm text-dark-outline">11 km/h</span>
+          </button>
+
+          <!-- 12:00 (Active Now) -->
+          <button type="button" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="hourly-slot rounded-DEFAULT bg-dark-surface-container border border-dark-primary ring-1 ring-dark-primary p-md flex flex-col items-center gap-sm transition-colors duration-state-change ease-state-change hover:bg-dark-surface-container-high">
+            <span class="font-mono text-mono-sm text-dark-primary" data-design-text-token="mono-sm">12:00</span>
+            <span class="material-symbols-outlined text-headline-md text-dark-secondary" style="font-variation-settings: &#39;FILL&#39; 1;">wb_sunny</span>
+            <span class="font-headline text-title-lg text-dark-on-surface tabular-nums temp-val" data-temp-c="-19" data-design-text-token="title-lg">-19°</span>
+            <span class="font-mono text-mono-sm text-dark-primary">Одоо</span>
+          </button>
+
+          <!-- 15:00 -->
+          <button type="button" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="hourly-slot rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex flex-col items-center gap-sm transition-colors duration-state-change ease-state-change hover:bg-dark-surface-container-high">
+            <span class="font-mono text-mono-sm text-dark-on-surface-variant" data-design-text-token="mono-sm">15:00</span>
+            <span class="material-symbols-outlined text-headline-md text-dark-secondary" style="font-variation-settings: &#39;FILL&#39; 1;">wb_sunny</span>
+            <span class="font-headline text-title-lg text-dark-on-surface tabular-nums temp-val" data-temp-c="-14" data-design-text-token="title-lg">-14°</span>
+            <span class="font-mono text-mono-sm text-dark-outline">14 km/h</span>
+          </button>
+
+          <!-- 18:00 -->
+          <button type="button" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="hourly-slot rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex flex-col items-center gap-sm transition-colors duration-state-change ease-state-change hover:bg-dark-surface-container-high">
+            <span class="font-mono text-mono-sm text-dark-on-surface-variant" data-design-text-token="mono-sm">18:00</span>
+            <span class="material-symbols-outlined text-headline-md text-dark-primary">bedtime</span>
+            <span class="font-headline text-title-lg text-dark-on-surface tabular-nums temp-val" data-temp-c="-18" data-design-text-token="title-lg">-18°</span>
+            <span class="font-mono text-mono-sm text-dark-outline">10 km/h</span>
+          </button>
+
+          <!-- 21:00 -->
+          <button type="button" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="hourly-slot rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex flex-col items-center gap-sm transition-colors duration-state-change ease-state-change hover:bg-dark-surface-container-high">
+            <span class="font-mono text-mono-sm text-dark-on-surface-variant" data-design-text-token="mono-sm">21:00</span>
+            <span class="material-symbols-outlined text-headline-md text-dark-primary">bedtime</span>
+            <span class="font-headline text-title-lg text-dark-on-surface tabular-nums temp-val" data-temp-c="-22" data-design-text-token="title-lg">-22°</span>
+            <span class="font-mono text-mono-sm text-dark-outline">7 km/h</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Air & Steppe Conditions -->
+      <section aria-label="Air and steppe conditions" class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-lg flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-sm">
+          <div class="flex items-center gap-sm">
+            <h2 class="font-label text-label-sm uppercase text-dark-on-surface-variant" data-design-text-token="label-sm">АГААР БА ТАЛ НУТГИЙН НӨХЦӨЛ</h2>
+            <!-- COMPONENT: badge-warning -->
+            <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center gap-xs rounded-full bg-warning text-on-warning px-sm py-xs">
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">68 AQI · Дунд зэрэг</span>
+            </span>
+          </div>
+
+          <!-- COMPONENT: button-primary -->
+          <button id="toggle-conditions-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" aria-expanded="false" class="inline-flex items-center justify-center rounded-full bg-dark-primary text-dark-on-primary px-md py-xs font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-dark-primary-container hover:text-dark-on-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-dark-primary">
+            <span id="toggle-conditions-label" data-design-text-token="label-md">Дэлгэрэнгүй</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-md">
+          <!-- Real Feel -->
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex flex-col gap-xs">
+            <div class="flex items-center gap-xs text-dark-on-surface-variant">
+              <span class="material-symbols-outlined text-title-lg">thermostat</span>
+              <span class="font-label text-label-md">Мэдрэгдэх дулаан</span>
+            </div>
+            <span class="font-headline text-headline-md text-dark-on-surface tabular-nums temp-val" data-temp-c="-25">-25°</span>
+            <span class="font-body text-body-md text-dark-on-surface-variant">Хөндийн жихүүн салхи</span>
+          </div>
+
+          <!-- Wind -->
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex flex-col gap-xs">
+            <div class="flex items-center gap-xs text-dark-on-surface-variant">
+              <span class="material-symbols-outlined text-title-lg">air</span>
+              <span class="font-label text-label-md">Салхи</span>
+            </div>
+            <span class="font-headline text-headline-md text-dark-on-surface tabular-nums">14 km/h</span>
+            <span class="font-body text-body-md text-dark-on-surface-variant">БХ · Ширүүсэлт 21 км/ц</span>
+          </div>
+
+          <!-- Air Quality -->
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex flex-col gap-xs">
+            <div class="flex items-center gap-xs text-dark-on-surface-variant">
+              <span class="material-symbols-outlined text-title-lg">aq</span>
+              <span class="font-label text-label-md">Агаарын чанар</span>
+            </div>
+            <div class="flex items-baseline gap-sm">
+              <span class="font-headline text-headline-md text-dark-on-surface tabular-nums">68</span>
+              <span class="font-mono text-mono-sm text-dark-secondary">PM2.5 · 20 µg/m³</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-dark-surface-container-highest overflow-hidden mt-xs">
+              <div class="h-full w-2/5 rounded-full bg-warning"></div>
+            </div>
+          </div>
+
+          <!-- UV Index -->
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex flex-col gap-xs">
+            <div class="flex items-center gap-xs text-dark-on-surface-variant">
+              <span class="material-symbols-outlined text-title-lg">wb_twilight</span>
+              <span class="font-label text-label-md">Хэт ягаан туяа</span>
+            </div>
+            <div class="flex items-baseline gap-sm">
+              <span class="font-headline text-headline-md text-dark-on-surface tabular-nums">1</span>
+              <span class="font-body text-body-md text-dark-on-surface-variant">Бага</span>
+            </div>
+            <span class="font-body text-body-md text-dark-on-surface-variant">Өндөрлөгийн цэлмэг нар</span>
+          </div>
+
+          <!-- Pressure -->
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex flex-col gap-xs">
+            <div class="flex items-center gap-xs text-dark-on-surface-variant">
+              <span class="material-symbols-outlined text-title-lg">compress</span>
+              <span class="font-label text-label-md">Агаарын даралт</span>
+            </div>
+            <span class="font-headline text-headline-md text-dark-on-surface tabular-nums">1,034 hPa</span>
+            <span class="font-body text-body-md text-dark-on-surface-variant">Сибирийн их даралт · Тогтвортой</span>
+          </div>
+
+          <!-- Humidity -->
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex flex-col gap-xs">
+            <div class="flex items-center gap-xs text-dark-on-surface-variant">
+              <span class="material-symbols-outlined text-title-lg">humidity_percentage</span>
+              <span class="font-label text-label-md">Чийгшил</span>
+            </div>
+            <span class="font-headline text-headline-md text-dark-on-surface tabular-nums">58%</span>
+            <span class="font-body text-body-md text-dark-on-surface-variant">Хуурай эх газрын агаар</span>
+          </div>
+        </div>
+
+        <!-- Expandable Extra Steppe Telemetry -->
+        <div id="extra-conditions" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-md pt-sm border-t border-dark-outline-variant">
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex flex-col gap-xs">
+            <span class="font-label text-label-md text-dark-on-surface-variant">Нар мандах / жаргах</span>
+            <span class="font-mono text-mono-md text-dark-on-surface tabular-nums">08:24 / 17:01</span>
+          </div>
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex flex-col gap-xs">
+            <span class="font-label text-label-md text-dark-on-surface-variant">Үзэгдэх орчин</span>
+            <span class="font-mono text-mono-md text-dark-on-surface tabular-nums">16.0 км · Цэлмэг</span>
+          </div>
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex flex-col gap-xs">
+            <span class="font-label text-label-md text-dark-on-surface-variant">Шүүдрийн цэг</span>
+            <span class="font-mono text-mono-md text-dark-on-surface tabular-nums temp-val" data-temp-c="-24">-24°</span>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Right Column — 7-Day Forecast -->
+    <aside aria-label="7-day forecast" class="lg:col-span-4 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-lg flex flex-col justify-between gap-lg lg:min-h-[1024px]" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+      <div class="flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-sm">
+          <h2 class="font-label text-label-sm uppercase text-dark-on-surface-variant" data-design-text-token="label-sm">7 ХОНОГИЙН ТӨЛӨВ</h2>
+          <span class="font-mono text-mono-sm text-dark-on-surface-variant">12/04 – 12/10</span>
+        </div>
+
+        <div class="flex flex-col divide-y divide-dark-outline-variant">
+          <!-- Today -->
+          <div class="py-md flex items-center justify-between gap-sm">
+            <div class="w-16 shrink-0">
+              <span class="font-label text-label-lg text-dark-on-surface block">Өнөөдөр</span>
+              <span class="font-mono text-mono-sm text-dark-primary">12/04</span>
+            </div>
+            <div class="flex items-center gap-sm w-28 shrink-0">
+              <span class="material-symbols-outlined text-title-lg text-dark-secondary" style="font-variation-settings: &#39;FILL&#39; 1;">wb_sunny</span>
+              <span class="font-body text-body-md text-dark-on-surface">Нартай</span>
+            </div>
+            <div class="flex items-center gap-sm flex-1 justify-end">
+              <span class="font-mono text-mono-md text-dark-on-surface-variant tabular-nums w-9 text-right temp-val" data-temp-c="-24">-24°</span>
+              <div class="w-20 h-1.5 rounded-full bg-dark-surface-container-highest relative overflow-hidden">
+                <div class="absolute top-0 bottom-0 left-2 right-3 rounded-full bg-gradient-to-r from-dark-primary to-dark-secondary"></div>
+              </div>
+              <span class="font-mono text-mono-md text-dark-on-surface tabular-nums w-9 text-right temp-val" data-temp-c="-14">-14°</span>
+            </div>
+          </div>
+
+          <!-- Sat -->
+          <div class="py-md flex items-center justify-between gap-sm">
+            <div class="w-16 shrink-0">
+              <span class="font-label text-label-lg text-dark-on-surface block">Бямба</span>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant">12/05</span>
+            </div>
+            <div class="flex items-center gap-sm w-28 shrink-0">
+              <span class="material-symbols-outlined text-title-lg text-dark-secondary" style="font-variation-settings: &#39;FILL&#39; 1;">wb_sunny</span>
+              <span class="font-body text-body-md text-dark-on-surface-variant">Цэлмэг</span>
+            </div>
+            <div class="flex items-center gap-sm flex-1 justify-end">
+              <span class="font-mono text-mono-md text-dark-on-surface-variant tabular-nums w-9 text-right temp-val" data-temp-c="-25">-25°</span>
+              <div class="w-20 h-1.5 rounded-full bg-dark-surface-container-highest relative overflow-hidden">
+                <div class="absolute top-0 bottom-0 left-1 right-4 rounded-full bg-gradient-to-r from-dark-primary to-dark-secondary"></div>
+              </div>
+              <span class="font-mono text-mono-md text-dark-on-surface tabular-nums w-9 text-right temp-val" data-temp-c="-15">-15°</span>
+            </div>
+          </div>
+
+          <!-- Sun -->
+          <div class="py-md flex items-center justify-between gap-sm">
+            <div class="w-16 shrink-0">
+              <span class="font-label text-label-lg text-dark-on-surface block">Ням</span>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant">12/06</span>
+            </div>
+            <div class="flex items-center gap-sm w-28 shrink-0">
+              <span class="material-symbols-outlined text-title-lg text-dark-primary">partly_cloudy_day</span>
+              <span class="font-body text-body-md text-dark-on-surface-variant">Үүлэрхэг</span>
+            </div>
+            <div class="flex items-center gap-sm flex-1 justify-end">
+              <span class="font-mono text-mono-md text-dark-on-surface-variant tabular-nums w-9 text-right temp-val" data-temp-c="-22">-22°</span>
+              <div class="w-20 h-1.5 rounded-full bg-dark-surface-container-highest relative overflow-hidden">
+                <div class="absolute top-0 bottom-0 left-3 right-2 rounded-full bg-gradient-to-r from-dark-primary to-dark-secondary"></div>
+              </div>
+              <span class="font-mono text-mono-md text-dark-on-surface tabular-nums w-9 text-right temp-val" data-temp-c="-12">-12°</span>
+            </div>
+          </div>
+
+          <!-- Mon -->
+          <div class="py-md flex items-center justify-between gap-sm">
+            <div class="w-16 shrink-0">
+              <span class="font-label text-label-lg text-dark-on-surface block">Даваа</span>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant">12/07</span>
+            </div>
+            <div class="flex items-center gap-sm w-28 shrink-0">
+              <span class="material-symbols-outlined text-title-lg text-dark-on-surface-variant">cloud</span>
+              <span class="font-body text-body-md text-dark-on-surface-variant">Бүрхэг</span>
+            </div>
+            <div class="flex items-center gap-sm flex-1 justify-end">
+              <span class="font-mono text-mono-md text-dark-on-surface-variant tabular-nums w-9 text-right temp-val" data-temp-c="-21">-21°</span>
+              <div class="w-20 h-1.5 rounded-full bg-dark-surface-container-highest relative overflow-hidden">
+                <div class="absolute top-0 bottom-0 left-4 right-1 rounded-full bg-gradient-to-r from-dark-primary to-dark-secondary"></div>
+              </div>
+              <span class="font-mono text-mono-md text-dark-on-surface tabular-nums w-9 text-right temp-val" data-temp-c="-11">-11°</span>
+            </div>
+          </div>
+
+          <!-- Tue -->
+          <div class="py-md flex items-center justify-between gap-sm">
+            <div class="w-16 shrink-0">
+              <span class="font-label text-label-lg text-dark-on-surface block">Мягмар</span>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant">12/08</span>
+            </div>
+            <div class="flex items-center gap-sm w-28 shrink-0">
+              <span class="material-symbols-outlined text-title-lg text-dark-primary">weather_snowy</span>
+              <span class="font-body text-body-md text-dark-on-surface-variant">Цас орно</span>
+            </div>
+            <div class="flex items-center gap-sm flex-1 justify-end">
+              <span class="font-mono text-mono-md text-dark-on-surface-variant tabular-nums w-9 text-right temp-val" data-temp-c="-23">-23°</span>
+              <div class="w-20 h-1.5 rounded-full bg-dark-surface-container-highest relative overflow-hidden">
+                <div class="absolute top-0 bottom-0 left-2 right-3 rounded-full bg-dark-primary"></div>
+              </div>
+              <span class="font-mono text-mono-md text-dark-on-surface tabular-nums w-9 text-right temp-val" data-temp-c="-16">-16°</span>
+            </div>
+          </div>
+
+          <!-- Wed -->
+          <div class="py-md flex items-center justify-between gap-sm">
+            <div class="w-16 shrink-0">
+              <span class="font-label text-label-lg text-dark-on-surface block">Лхагва</span>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant">12/09</span>
+            </div>
+            <div class="flex items-center gap-sm w-28 shrink-0">
+              <span class="material-symbols-outlined text-title-lg text-dark-primary">air</span>
+              <span class="font-body text-body-md text-dark-on-surface-variant">Салхитай</span>
+            </div>
+            <div class="flex items-center gap-sm flex-1 justify-end">
+              <span class="font-mono text-mono-md text-dark-on-surface-variant tabular-nums w-9 text-right temp-val" data-temp-c="-26">-26°</span>
+              <div class="w-20 h-1.5 rounded-full bg-dark-surface-container-highest relative overflow-hidden">
+                <div class="absolute top-0 bottom-0 left-0 right-5 rounded-full bg-dark-primary"></div>
+              </div>
+              <span class="font-mono text-mono-md text-dark-on-surface tabular-nums w-9 text-right temp-val" data-temp-c="-18">-18°</span>
+            </div>
+          </div>
+
+          <!-- Thu -->
+          <div class="py-md flex items-center justify-between gap-sm">
+            <div class="w-16 shrink-0">
+              <span class="font-label text-label-lg text-dark-on-surface block">Пүрэв</span>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant">12/10</span>
+            </div>
+            <div class="flex items-center gap-sm w-28 shrink-0">
+              <span class="material-symbols-outlined text-title-lg text-dark-secondary" style="font-variation-settings: &#39;FILL&#39; 1;">wb_sunny</span>
+              <span class="font-body text-body-md text-dark-on-surface-variant">Нартай</span>
+            </div>
+            <div class="flex items-center gap-sm flex-1 justify-end">
+              <span class="font-mono text-mono-md text-dark-on-surface-variant tabular-nums w-9 text-right temp-val" data-temp-c="-27">-27°</span>
+              <div class="w-20 h-1.5 rounded-full bg-dark-surface-container-highest relative overflow-hidden">
+                <div class="absolute top-0 bottom-0 left-0 right-6 rounded-full bg-gradient-to-r from-dark-primary to-dark-secondary"></div>
+              </div>
+              <span class="font-mono text-mono-md text-dark-on-surface tabular-nums w-9 text-right temp-val" data-temp-c="-19">-19°</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Weekly Steppe Advisory -->
+      <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex flex-col gap-xs">
+        <div class="flex items-center gap-xs text-dark-primary">
+          <span class="material-symbols-outlined text-title-lg">ac_unit</span>
+          <span class="font-label text-label-md">Цаг агаарын анхааруулга</span>
+        </div>
+        <p class="font-body text-body-md text-dark-on-surface-variant text-pretty">
+          Сибирийн их даралтын орон Ням гараг хүртэл цэлмэг, хүйтэн тэнгэрийг хадгалж, Мягмар гарагийн үдээс хойш бага зэрэг цас орно.
+        </p>
+      </div>
+    </aside>
+
+  </div>
+
+  <script>
+    (function () {
+      var unitCBtn = document.getElementById('unit-c');
+      var unitFBtn = document.getElementById('unit-f');
+      var tempEls = document.querySelectorAll('[data-temp-c]');
+      var currentUnit = 'C';
+
+      function formatTemp(celsius, unit) {
+        if (unit === 'F') {
+          return Math.round((celsius * 9) / 5 + 32) + '°';
+        }
+        return celsius + '°';
+      }
+
+      function setUnit(unit) {
+        currentUnit = unit;
+        tempEls.forEach(function (el) {
+          var c = parseInt(el.getAttribute('data-temp-c'), 10);
+          if (!isNaN(c)) {
+            el.textContent = formatTemp(c, unit);
+          }
+        });
+
+        if (unit === 'C') {
+          unitCBtn.classList.add('bg-dark-primary', 'text-dark-on-primary');
+          unitCBtn.classList.remove('text-dark-on-surface-variant');
+          unitCBtn.setAttribute('aria-pressed', 'true');
+          unitFBtn.classList.remove('bg-dark-primary', 'text-dark-on-primary');
+          unitFBtn.classList.add('text-dark-on-surface-variant');
+          unitFBtn.setAttribute('aria-pressed', 'false');
+        } else {
+          unitFBtn.classList.add('bg-dark-primary', 'text-dark-on-primary');
+          unitFBtn.classList.remove('text-dark-on-surface-variant');
+          unitFBtn.setAttribute('aria-pressed', 'true');
+          unitCBtn.classList.remove('bg-dark-primary', 'text-dark-on-primary');
+          unitCBtn.classList.add('text-dark-on-surface-variant');
+          unitCBtn.setAttribute('aria-pressed', 'false');
+        }
+      }
+
+      unitCBtn.addEventListener('click', function () { setUnit('C'); });
+      unitFBtn.addEventListener('click', function () { setUnit('F'); });
+
+      // Expandable extra air conditions
+      var toggleBtn = document.getElementById('toggle-conditions-btn');
+      var toggleLabel = document.getElementById('toggle-conditions-label');
+      var extraPanel = document.getElementById('extra-conditions');
+      toggleBtn.addEventListener('click', function () {
+        var isHidden = extraPanel.classList.contains('hidden');
+        extraPanel.classList.toggle('hidden');
+        toggleBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+        toggleLabel.textContent = isHidden ? 'Хураах' : 'Дэлгэрэнгүй';
+      });
+
+      // Hourly slot active selection
+      var hourlySlots = document.querySelectorAll('.hourly-slot');
+      hourlySlots.forEach(function (slot) {
+        slot.addEventListener('click', function () {
+          hourlySlots.forEach(function (s) {
+            s.classList.remove('bg-dark-surface-container-high', 'border-dark-primary');
+            s.classList.add('bg-dark-surface-container', 'border-dark-outline-variant');
+          });
+          slot.classList.remove('bg-dark-surface-container', 'border-dark-outline-variant');
+          slot.classList.add('bg-dark-surface-container-high', 'border-dark-primary');
+        });
+      });
+
+      // Search & Cities dropdown
+      var searchInput = document.getElementById('search-input-01');
+      var dropdown = document.getElementById('city-dropdown');
+      var navCitiesBtn = document.getElementById('nav-cities-btn');
+      var cityOptions = document.querySelectorAll('.city-option');
+      var heroCity = document.getElementById('hero-city');
+      var heroTemp = document.getElementById('hero-temp');
+
+      var cityTemps = {
+        Ulaanbaatar: -19,
+        Darkhan: -21,
+        Erdenet: -17,
+        Dalanzadgad: -9
+      };
+
+      searchInput.addEventListener('focus', function () {
+        dropdown.classList.remove('hidden');
+      });
+
+      navCitiesBtn.addEventListener('click', function () {
+        dropdown.classList.toggle('hidden');
+        if (!dropdown.classList.contains('hidden')) {
+          searchInput.focus();
+        }
+      });
+
+      cityOptions.forEach(function (opt) {
+        opt.addEventListener('click', function () {
+          var city = opt.getAttribute('data-city');
+          if (city && cityTemps[city] !== undefined) {
+            heroCity.textContent = city;
+            heroTemp.setAttribute('data-temp-c', String(cityTemps[city]));
+            heroTemp.textContent = formatTemp(cityTemps[city], currentUnit);
+            dropdown.classList.add('hidden');
+          }
+        });
+      });
+
+      document.addEventListener('click', function (e) {
+        if (!dropdown.contains(e.target) && e.target !== searchInput && !navCitiesBtn.contains(e.target)) {
+          dropdown.classList.add('hidden');
+        }
+      });
+    })();
+  </script>
+
+
+</body></html>

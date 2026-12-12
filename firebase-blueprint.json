@@ -1,0 +1,66 @@
+{
+  "entities": {
+    "CacheLatest": {
+      "title": "CacheLatest",
+      "description": "Cached Ulaanbaatar air quality snapshot fetched from WAQI and refreshed every 10 minutes.",
+      "type": "object",
+      "properties": {
+        "stations": {
+          "type": "array",
+          "description": "Filtered list of monitoring stations within Ulaanbaatar bounds."
+        },
+        "avgAqi": {
+          "type": "number",
+          "description": "Rounded city-wide average AQI computed across active stations."
+        },
+        "level": {
+          "type": "string",
+          "description": "Mongolian AQI severity label for the city average.",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the cache snapshot was written."
+        }
+      },
+      "required": ["stations", "avgAqi", "level", "updatedAt"]
+    },
+    "ReadingPoint": {
+      "title": "ReadingPoint",
+      "description": "Historical city-wide average AQI measurement recorded on each cache refresh.",
+      "type": "object",
+      "properties": {
+        "avgAqi": {
+          "type": "number",
+          "description": "Rounded average AQI across stations at the time of reading."
+        },
+        "level": {
+          "type": "string",
+          "description": "Mongolian AQI severity label at the time of reading.",
+          "maxLength": 64
+        },
+        "stationCount": {
+          "type": "number",
+          "description": "Number of valid reporting stations included in the average."
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the reading."
+        }
+      },
+      "required": ["avgAqi", "level", "stationCount", "at"]
+    }
+  },
+  "firestore": {
+    "/cache/{docId}": {
+      "schema": { "$ref": "#/entities/CacheLatest" },
+      "description": "10-minute air quality cache document (specifically cache/latest)."
+    },
+    "/readings/{readingId}": {
+      "schema": { "$ref": "#/entities/ReadingPoint" },
+      "description": "Time-series history of Ulaanbaatar average AQI readings over time."
+    }
+  }
+}

@@ -1,0 +1,89 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-success: #34D399;
+  --color-on-success: #052E16;
+  --color-warning: #FBBF24;
+  --color-on-warning: #451A03;
+
+  --color-light-primary: #00668A;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-container: #38BDF8;
+  --color-light-on-primary-container: #004965;
+  --color-light-secondary: #855300;
+  --color-light-on-secondary: #FFFFFF;
+  --color-light-secondary-container: #FEA619;
+  --color-light-on-secondary-container: #684000;
+  --color-light-error: #BA1A1A;
+  --color-light-on-error: #FFFFFF;
+  --color-light-error-container: #FFDAD6;
+  --color-light-on-error-container: #93000A;
+  --color-light-background: #F4F6FB;
+  --color-light-on-background: #171C25;
+  --color-light-surface: #FFFFFF;
+  --color-light-surface-container-lowest: #FFFFFF;
+  --color-light-surface-container-low: #FFFFFF;
+  --color-light-surface-container: #EEF2FA;
+  --color-light-surface-container-high: #E4E9F5;
+  --color-light-surface-container-highest: #DAE0EE;
+  --color-light-on-surface: #171C25;
+  --color-light-on-surface-variant: #445059;
+  --color-light-outline: #6E7980;
+  --color-light-outline-variant: #CBD4DF;
+
+  --color-dark-primary: #8ED5FF;
+  --color-dark-on-primary: #00354A;
+  --color-dark-primary-container: #38BDF8;
+  --color-dark-on-primary-container: #004965;
+  --color-dark-secondary: #FFB95F;
+  --color-dark-on-secondary: #472A00;
+  --color-dark-secondary-container: #EE9800;
+  --color-dark-on-secondary-container: #5B3800;
+  --color-dark-error: #FFB4AB;
+  --color-dark-on-error: #690005;
+  --color-dark-error-container: #93000A;
+  --color-dark-on-error-container: #FFDAD6;
+  --color-dark-background: #090E17;
+  --color-dark-on-background: #DEE2F0;
+  --color-dark-surface: #0E131D;
+  --color-dark-surface-container-lowest: #090E17;
+  --color-dark-surface-container-low: #171C25;
+  --color-dark-surface-container: #1B2029;
+  --color-dark-surface-container-high: #252A34;
+  --color-dark-surface-container-highest: #30353F;
+  --color-dark-on-surface: #DEE2F0;
+  --color-dark-on-surface-variant: #BDC8D1;
+  --color-dark-outline: #87929A;
+  --color-dark-outline-variant: #3E484F;
+
+  --font-display: "Sora", sans-serif;
+  --font-headline: "Sora", sans-serif;
+  --font-title: "Instrument Sans", sans-serif;
+  --font-body: "Instrument Sans", sans-serif;
+  --font-label: "Instrument Sans", sans-serif;
+  --font-mono: "Red Hat Mono", monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .headline-balance {
+    text-wrap: balance;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

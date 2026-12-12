@@ -1,0 +1,440 @@
+<!DOCTYPE html><html lang="mn" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Air Quality (AQI) — Tenger</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#34D399',
+        'on-success': '#052E16',
+        'warning': '#FBBF24',
+        'on-warning': '#451A03',
+        'light-primary': '#00668A',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#38BDF8',
+        'light-on-primary-container': '#004965',
+        'light-secondary': '#855300',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FEA619',
+        'light-on-secondary-container': '#684000',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F9F9FF',
+        'light-on-background': '#171C25',
+        'light-surface': '#F9F9FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F0F3FF',
+        'light-surface-container': '#EAEEFB',
+        'light-surface-container-high': '#E4E8F5',
+        'light-surface-container-highest': '#DEE2F0',
+        'light-on-surface': '#171C25',
+        'light-on-surface-variant': '#3E484F',
+        'light-outline': '#6E7980',
+        'light-outline-variant': '#BDC8D1',
+        'dark-primary': '#8ED5FF',
+        'dark-on-primary': '#00354A',
+        'dark-primary-container': '#38BDF8',
+        'dark-on-primary-container': '#004965',
+        'dark-secondary': '#FFB95F',
+        'dark-on-secondary': '#472A00',
+        'dark-secondary-container': '#EE9800',
+        'dark-on-secondary-container': '#5B3800',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#090E17',
+        'dark-on-background': '#DEE2F0',
+        'dark-surface': '#0E131D',
+        'dark-surface-container-lowest': '#090E17',
+        'dark-surface-container-low': '#171C25',
+        'dark-surface-container': '#1B2029',
+        'dark-surface-container-high': '#252A34',
+        'dark-surface-container-highest': '#30353F',
+        'dark-on-surface': '#DEE2F0',
+        'dark-on-surface-variant': '#BDC8D1',
+        'dark-outline': '#87929A',
+        'dark-outline-variant': '#3E484F',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+      },
+      fontFamily: {
+        'display': ['"Sora"', 'sans-serif'],
+        'headline': ['"Sora"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-xl': ['72px', { lineHeight: '76px', letterSpacing: '-2.0px', fontWeight: '600' }],
+        'display-xl-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-1.0px', fontWeight: '600' }],
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.75px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.6px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '250ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@400;500;600&amp;family=Sora:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-dark-background text-dark-on-background font-body antialiased selection:bg-dark-primary selection:text-dark-on-primary">
+
+  <div class="min-h-[1024px] w-full max-w-7xl mx-auto p-md lg:p-lg grid grid-cols-1 lg:grid-cols-12 gap-lg items-start" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Navigation Rail -->
+    <aside class="lg:col-span-1 bg-dark-surface-container-low border border-dark-outline-variant rounded-lg p-md flex lg:flex-col items-center justify-between lg:min-h-[1024px] gap-lg" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+      <div class="flex lg:flex-col items-center gap-lg w-full">
+        <a href="../ulaanbaatar-weather/UlaanbaatarWeather.html" class="flex flex-col items-center gap-xs group" aria-label="Тэнгэр — Улаанбаатарын цаг агаар">
+          <div class="w-11 h-11 rounded-DEFAULT bg-dark-surface-container-high border border-dark-outline-variant flex items-center justify-center text-dark-primary transition-colors duration-state-change ease-state-change group-hover:border-dark-primary">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 14.5C7.5 14.5 9.5 11.5 13 11.5C16.5 11.5 18 14 20 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+              <path d="M4 18.5C8 18.5 10.5 16.5 14 16.5C17 16.5 18.5 18 20 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity="0.6"></path>
+              <circle cx="15.5" cy="7.5" r="3" fill="#FFB95F"></circle>
+            </svg>
+          </div>
+          <span class="font-label text-label-sm text-dark-on-surface-variant hidden lg:block" data-design-text-token="label-sm">Тэнгэр</span>
+        </a>
+
+        <nav aria-label="Primary navigation" class="flex lg:flex-col items-center gap-sm w-full justify-center">
+          <a href="../ulaanbaatar-weather/UlaanbaatarWeather.html" class="flex flex-col items-center justify-center gap-xs w-16 py-sm rounded-DEFAULT text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-lg">partly_cloudy_day</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Цаг агаар</span>
+          </a>
+          <a href="../cities-desktop/CitiesDesktop.html" class="flex flex-col items-center justify-center gap-xs w-16 py-sm rounded-DEFAULT text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-lg">location_city</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Хотууд</span>
+          </a>
+          <a href="../map-desktop/MapDesktop.html" class="flex flex-col items-center justify-center gap-xs w-16 py-sm rounded-DEFAULT text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-lg">map</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Зураг</span>
+          </a>
+          <a href="#aqi" aria-current="page" class="flex flex-col items-center justify-center gap-xs w-16 py-sm rounded-DEFAULT bg-dark-surface-container-high border border-dark-primary text-dark-primary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;">aq</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Утаа</span>
+          </a>
+          <a href="../settings-desktop/SettingsDesktop.html" class="flex flex-col items-center justify-center gap-xs w-16 py-sm rounded-DEFAULT text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-lg">tune</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Тохиргоо</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex lg:flex-col items-center gap-xs bg-dark-surface-container border border-dark-outline-variant rounded-full p-xs" role="group" aria-label="Temperature unit">
+        <button type="button" class="w-8 h-8 rounded-full bg-dark-primary text-dark-on-primary font-mono text-mono-sm flex items-center justify-center" aria-pressed="true">°C</button>
+        <button type="button" class="w-8 h-8 rounded-full text-dark-on-surface-variant font-mono text-mono-sm flex items-center justify-center" aria-pressed="false">°F</button>
+      </div>
+    </aside>
+
+    <!-- Main Column: Ulaanbaatar Air Quality & Smoke Monitoring -->
+    <main class="lg:col-span-7 flex flex-col gap-lg">
+
+      <!-- Top Header -->
+      <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-md">
+        <div class="flex flex-col gap-xs">
+          <h1 class="font-headline text-headline-md text-dark-on-surface">Улаанбаатарын утаа ба агаарын чанар</h1>
+          <span class="font-body text-body-md text-dark-on-surface-variant">Хөндийн дүүргүүдийн нарийн ширхэгт тоосонцрын шууд хяналт</span>
+        </div>
+
+        <div class="flex items-center gap-sm shrink-0">
+          <!-- COMPONENT: badge-status -->
+          <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-xs rounded-full bg-dark-surface-container-low border border-dark-outline-variant px-sm py-xs text-dark-on-surface">
+            <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+            <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">6 СТАНЦ ШУУД</span>
+          </span>
+        </div>
+      </header>
+
+      <!-- Hero AQI Overview Card -->
+      <section aria-label="Overall Ulaanbaatar AQI" class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-lg flex flex-col gap-md">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-md">
+          <div class="flex items-center gap-lg">
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm uppercase text-dark-on-surface-variant">ХӨНДИЙН ДУНДАЖ AQI</span>
+              <div class="flex items-baseline gap-md mt-xs">
+                <span class="font-display text-display-xl-mobile lg:text-display-xl text-dark-on-surface tabular-nums">68</span>
+                <!-- COMPONENT: badge-warning -->
+                <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center gap-xs rounded-full bg-warning text-on-warning px-md py-xs">
+                  <span class="font-label text-label-md" data-design-text-token="label-md">Дунд зэрэг</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:items-end gap-xs">
+            <span class="font-mono text-mono-md text-dark-on-surface tabular-nums">PM2.5 · 20.4 µg/m³</span>
+            <span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">PM10 · 48.2 µg/m³</span>
+            <span class="font-body text-body-md text-dark-primary">БХ 14 км/ц салхи утааг сийрэгжүүлж байна</span>
+          </div>
+        </div>
+
+        <!-- AQI Scale Bar -->
+        <div class="flex flex-col gap-xs pt-sm">
+          <div class="relative w-full h-2.5 rounded-full bg-dark-surface-container-highest overflow-hidden flex">
+            <div class="h-full w-1/5 bg-success"></div>
+            <div class="h-full w-1/5 bg-warning"></div>
+            <div class="h-full w-1/5 bg-dark-secondary"></div>
+            <div class="h-full w-2/5 bg-dark-error"></div>
+          </div>
+          <div class="flex items-center justify-between font-mono text-mono-sm text-dark-on-surface-variant">
+            <span>0 Good</span>
+            <span>50 Moderate</span>
+            <span>100 Sensitive</span>
+            <span>150 Unhealthy</span>
+            <span>300+</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- District Monitoring Stations -->
+      <section aria-label="District monitoring stations" class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-lg flex flex-col gap-md">
+        <div class="flex items-center justify-between">
+          <h2 class="font-label text-label-sm uppercase text-dark-on-surface-variant">ДҮҮРГИЙН СТАНЦУУД</h2>
+          <span class="font-mono text-mono-sm text-dark-on-surface-variant">ШИНЭЧЛЭГДСЭН 11:50 УБ</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-md">
+          <!-- Zaisan -->
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex items-center justify-between gap-sm">
+            <div>
+              <span class="font-label text-label-lg text-dark-on-surface block">Зайсан · Богд хан</span>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant">PM2.5: 9.1 µg/m³</span>
+            </div>
+            <div class="text-right">
+              <span class="font-headline text-headline-md text-success tabular-nums block">38</span>
+              <span class="font-label text-label-sm text-success">Сайн</span>
+            </div>
+          </div>
+
+          <!-- Sukhbaatar Square -->
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex items-center justify-between gap-sm">
+            <div>
+              <span class="font-label text-label-lg text-dark-on-surface block">Сүхбаатарын талбай</span>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant">PM2.5: 20.4 µg/m³</span>
+            </div>
+            <div class="text-right">
+              <span class="font-headline text-headline-md text-warning tabular-nums block">68</span>
+              <span class="font-label text-label-sm text-warning">Дунд зэрэг</span>
+            </div>
+          </div>
+
+          <!-- Bayangol -->
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex items-center justify-between gap-sm">
+            <div>
+              <span class="font-label text-label-lg text-dark-on-surface block">Баянгол · 10-р хороолол</span>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant">PM2.5: 32.6 µg/m³</span>
+            </div>
+            <div class="text-right">
+              <span class="font-headline text-headline-md text-warning tabular-nums block">94</span>
+              <span class="font-label text-label-sm text-warning">Дунд зэрэг</span>
+            </div>
+          </div>
+
+          <!-- Amgalan -->
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex items-center justify-between gap-sm">
+            <div>
+              <span class="font-label text-label-lg text-dark-on-surface block">Амгалан · Зүүн бүс</span>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant">PM2.5: 28.8 µg/m³</span>
+            </div>
+            <div class="text-right">
+              <span class="font-headline text-headline-md text-warning tabular-nums block">86</span>
+              <span class="font-label text-label-sm text-warning">Дунд зэрэг</span>
+            </div>
+          </div>
+
+          <!-- Tolgoit -->
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex items-center justify-between gap-sm">
+            <div>
+              <span class="font-label text-label-lg text-dark-on-surface block">Толгойт · Баруун бүс</span>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant">PM2.5: 46.5 µg/m³</span>
+            </div>
+            <div class="text-right">
+              <span class="font-headline text-headline-md text-dark-secondary tabular-nums block">128</span>
+              <span class="font-label text-label-sm text-dark-secondary">Мэдрэмтгий</span>
+            </div>
+          </div>
+
+          <!-- Bayankhoshuu -->
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex items-center justify-between gap-sm">
+            <div>
+              <span class="font-label text-label-lg text-dark-on-surface block">Баянхошуу</span>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant">PM2.5: 52.0 µg/m³</span>
+            </div>
+            <div class="text-right">
+              <span class="font-headline text-headline-md text-dark-error tabular-nums block">142</span>
+              <span class="font-label text-label-sm text-dark-error">Мэдрэмтгий</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pollutant Breakdown -->
+      <section aria-label="Pollutant breakdown" class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-lg flex flex-col gap-md">
+        <h2 class="font-label text-label-sm uppercase text-dark-on-surface-variant">БОХИРДУУЛАГЧИЙН ЗАДАЛГАА</h2>
+        <div class="grid grid-cols-3 sm:grid-cols-6 gap-sm">
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-sm text-center">
+            <span class="font-label text-label-sm text-dark-on-surface-variant block">PM2.5</span>
+            <span class="font-mono text-mono-md text-dark-on-surface tabular-nums">20.4</span>
+            <span class="font-mono text-mono-sm text-dark-outline block">µg/m³</span>
+          </div>
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-sm text-center">
+            <span class="font-label text-label-sm text-dark-on-surface-variant block">PM10</span>
+            <span class="font-mono text-mono-md text-dark-on-surface tabular-nums">48.2</span>
+            <span class="font-mono text-mono-sm text-dark-outline block">µg/m³</span>
+          </div>
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-sm text-center">
+            <span class="font-label text-label-sm text-dark-on-surface-variant block">SO₂</span>
+            <span class="font-mono text-mono-md text-dark-on-surface tabular-nums">18</span>
+            <span class="font-mono text-mono-sm text-dark-outline block">ppb</span>
+          </div>
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-sm text-center">
+            <span class="font-label text-label-sm text-dark-on-surface-variant block">NO₂</span>
+            <span class="font-mono text-mono-md text-dark-on-surface tabular-nums">24</span>
+            <span class="font-mono text-mono-sm text-dark-outline block">ppb</span>
+          </div>
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-sm text-center">
+            <span class="font-label text-label-sm text-dark-on-surface-variant block">CO</span>
+            <span class="font-mono text-mono-md text-dark-on-surface tabular-nums">0.6</span>
+            <span class="font-mono text-mono-sm text-dark-outline block">ppm</span>
+          </div>
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-sm text-center">
+            <span class="font-label text-label-sm text-dark-on-surface-variant block">O₃</span>
+            <span class="font-mono text-mono-md text-dark-on-surface tabular-nums">29</span>
+            <span class="font-mono text-mono-sm text-dark-outline block">ppb</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Right Column — 24h Smoke Trend & Health Guidance -->
+    <aside aria-label="Smoke trend and health guidance" class="lg:col-span-4 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-lg flex flex-col justify-between gap-lg lg:min-h-[1024px]" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+      <div class="flex flex-col gap-lg">
+        <div class="flex items-center justify-between">
+          <span class="font-label text-label-sm uppercase text-dark-on-surface-variant">24 ЦАГИЙН УТААНЫ ЧИГ ХАНДЛАГА</span>
+          <span class="font-mono text-mono-sm text-dark-primary">ОРГИЛ 20:00</span>
+        </div>
+
+        <!-- 24h AQI Bar Chart -->
+        <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex flex-col gap-sm">
+          <div class="flex items-end justify-between gap-xs h-32 pt-sm">
+            <div class="flex-1 flex flex-col items-center gap-xs h-full justify-end">
+              <div class="w-full h-16 rounded-sm bg-dark-secondary"></div>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant">04</span>
+            </div>
+            <div class="flex-1 flex flex-col items-center gap-xs h-full justify-end">
+              <div class="w-full h-24 rounded-sm bg-dark-error"></div>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant">08</span>
+            </div>
+            <div class="flex-1 flex flex-col items-center gap-xs h-full justify-end">
+              <div class="w-full h-12 rounded-sm bg-warning"></div>
+              <span class="font-mono text-mono-sm text-dark-primary">12</span>
+            </div>
+            <div class="flex-1 flex flex-col items-center gap-xs h-full justify-end">
+              <div class="w-full h-10 rounded-sm bg-success"></div>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant">16</span>
+            </div>
+            <div class="flex-1 flex flex-col items-center gap-xs h-full justify-end">
+              <div class="w-full h-28 rounded-sm bg-dark-error"></div>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant">20</span>
+            </div>
+            <div class="flex-1 flex flex-col items-center gap-xs h-full justify-end">
+              <div class="w-full h-20 rounded-sm bg-dark-secondary"></div>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant">00</span>
+            </div>
+          </div>
+          <span class="font-body text-body-md text-dark-on-surface-variant">Өнөөдрийн хамгийн цэвэр агаартай үе: 12:00 – 16:00 УБ</span>
+        </div>
+
+        <!-- Health Guidance -->
+        <div class="flex flex-col gap-sm">
+          <span class="font-label text-label-sm uppercase text-dark-on-surface-variant">ЭРҮҮЛ МЭНДИЙН ЗӨВЛӨМЖ</span>
+
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex items-start gap-sm">
+            <span class="material-symbols-outlined text-title-lg text-success shrink-0">window</span>
+            <div>
+              <span class="font-label text-label-md text-dark-on-surface block">Агааржуулах цаг</span>
+              <span class="font-body text-body-md text-dark-on-surface-variant">БХ салхи утаа сарниулах 12:00 – 15:30 цагийн хооронд цонхоо нээж агаар сэлгэнэ үү.</span>
+            </div>
+          </div>
+
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex items-start gap-sm">
+            <span class="material-symbols-outlined text-title-lg text-warning shrink-0">masks</span>
+            <div>
+              <span class="font-label text-label-md text-dark-on-surface block">Амны хаалтын зөвлөмж</span>
+              <span class="font-body text-body-md text-dark-on-surface-variant">18:00 цагаас хойш Баянхошуу, Толгойт болон гэр хорооллын бүсэд KN95 зүүхийг зөвлөж байна.</span>
+            </div>
+          </div>
+
+          <div class="rounded-DEFAULT bg-dark-surface-container border border-dark-outline-variant p-md flex items-start gap-sm">
+            <span class="material-symbols-outlined text-title-lg text-dark-primary shrink-0">directions_run</span>
+            <div>
+              <span class="font-label text-label-md text-dark-on-surface block">Гадаах хөдөлгөөн</span>
+              <span class="font-body text-body-md text-dark-on-surface-variant">Төв хэсэгт хэвийн; эмзэг бүлгийн хүмүүс оройн цагаар гадаа ачааллаа багасгана уу.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+
+
+</body></html>
