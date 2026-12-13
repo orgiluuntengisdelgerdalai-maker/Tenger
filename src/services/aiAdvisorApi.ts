@@ -78,7 +78,7 @@ export function buildAdvisorContext(
     so2: city.so2,
     no2: city.no2,
     co: city.co,
-    hourlySummary: city.hourly.slice(0, 6).map((h) => ({
+    hourlySummary: city.hourly.slice(0, 12).map((h) => ({
       time: h.time,
       tempC: h.tempC,
       conditionLabel: h.conditionLabel,

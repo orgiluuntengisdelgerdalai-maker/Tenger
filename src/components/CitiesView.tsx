@@ -492,16 +492,16 @@ export function CitiesView({
             </div>
           </div>
 
-          {/* 12-Hour Preview */}
+          {/* Next 6 Consecutive 1-Hour Slots Preview */}
           <div className="flex flex-col gap-2.5">
             <span className="font-label text-xs font-semibold uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Дараагийн цагууд
+              Дараагийн цагууд (1 цагаар)
             </span>
-            <div className="grid grid-cols-3 gap-2.5">
-              {selectedCity.hourly.slice(2, 5).map((slot) => (
+            <div className="grid grid-cols-3 gap-2">
+              {selectedCity.hourly.slice(0, 6).map((slot, idx) => (
                 <div
-                  key={slot.time}
-                  className="rounded-[10px] bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-3 flex flex-col items-center gap-1.5"
+                  key={`${slot.time}-${idx}`}
+                  className="rounded-[10px] bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-2.5 flex flex-col items-center gap-1"
                 >
                   <span className="font-mono text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                     {slot.time}

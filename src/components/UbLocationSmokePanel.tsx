@@ -179,7 +179,7 @@ export function UbLocationSmokePanel({
           onSelectStation={onSelectStation}
         />
         <span className="font-body text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          Зөвлөгөө: Газрын зураг дээр дурын гудамж эсвэл хороолол дээр дарж тухайн цэгийн утаажилтыг шууд шалгана уу.
+          Зөвлөгөө: Хиймэл дагуулын газрын зураг дээр томруулж, дурын гудамж эсвэл хороолол дээр дарж тухайн цэгийн утаажилтыг шууд шалгана уу.
         </span>
       </div>
     </section>

@@ -11,26 +11,34 @@ import type {
 import { MONGOLIA_AIMAGS, toMapPercent } from './mongoliaAimagsSoums';
 
 export function buildFallbackHourly(baseTempC: number): HourlySlot[] {
-  const pattern = [
-    { time: '06:00', hour: 6, offset: -5, wind: 8, dir: 315, cond: 'night' as const, label: 'Цэлмэг шөнө' },
-    { time: '09:00', hour: 9, offset: -2, wind: 11, dir: 310, cond: 'clear' as const, label: 'Нартай' },
-    { time: '12:00', hour: 12, offset: 0, wind: 14, dir: 315, cond: 'clear' as const, label: 'Цэлмэг' },
-    { time: '15:00', hour: 15, offset: 5, wind: 15, dir: 300, cond: 'clear' as const, label: 'Нартай' },
-    { time: '18:00', hour: 18, offset: 1, wind: 10, dir: 320, cond: 'night' as const, label: 'Оройн хүйтэн' },
-    { time: '21:00', hour: 21, offset: -3, wind: 7, dir: 330, cond: 'night' as const, label: 'Тогтуун шөнө' },
-  ];
-  return pattern.map((p) => ({
-    time: p.time,
-    hour: p.hour,
-    tempC: baseTempC + p.offset,
-    feelsLikeC: baseTempC + p.offset - 5,
-    windKmh: p.wind,
-    windDirDeg: p.dir,
-    precipProb: 5,
-    humidity: 58,
-    condition: p.cond,
-    conditionLabel: p.label,
-  }));
+  const nowHour = new Date(
+    new Date().toLocaleString('en-US', { timeZone: 'Asia/Ulaanbaatar' })
+  ).getHours();
+  const startHour = Number.isFinite(nowHour) ? nowHour : 12;
+
+  return Array.from({ length: 24 }, (_, offset) => {
+    const hr = (startHour + offset) % 24;
+    const isDay = hr >= 8 && hr <= 17;
+    // Diurnal temperature curve peaking around 15:00 and coldest around 06:00
+    const phase = ((hr - 15) / 24) * Math.PI * 2;
+    const tempOffset = Math.round(Math.cos(phase) * 5);
+    const wind = isDay ? 12 + (hr % 4) : 7 + (hr % 3);
+    const cond = isDay ? ('clear' as const) : ('night' as const);
+    const label = isDay ? 'Цэлмэг' : 'Цэлмэг шөнө';
+
+    return {
+      time: `${String(hr).padStart(2, '0')}:00`,
+      hour: hr,
+      tempC: baseTempC + tempOffset,
+      feelsLikeC: baseTempC + tempOffset - 5,
+      windKmh: wind,
+      windDirDeg: 315,
+      precipProb: 5,
+      humidity: 58,
+      condition: cond,
+      conditionLabel: label,
+    };
+  });
 }
 
 export function buildFallbackDaily(baseMin: number, baseMax: number): DailyForecast[] {

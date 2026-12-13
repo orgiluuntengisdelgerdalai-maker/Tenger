@@ -12,7 +12,12 @@ import type {
   HourlySlot,
   SoumLocation,
 } from '../types/weather';
-import { formatMongolianDay, pm25ToUsAqi, wmoToMongolian } from '../utils/formatters';
+import {
+  formatMongolianDay,
+  getUlaanbaatarNow,
+  pm25ToUsAqi,
+  wmoToMongolian,
+} from '../utils/formatters';
 
 interface LiveWeatherBundle {
   cities: CityWeatherData[];
@@ -22,7 +27,7 @@ interface LiveWeatherBundle {
   updatedAtMn: string;
 }
 
-const CACHE_KEY = 'tenger_live_bundle_v2';
+const CACHE_KEY = 'tenger_live_bundle_v3';
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 const soumLiveCache = new Map<string, { ts: number; data: CityWeatherData }>();
@@ -55,9 +60,22 @@ function mergeOpenMeteoIntoCity(base: CityWeatherData, w: any, aq: any): CityWea
   const windKmh = Math.round(curr.wind_speed_10m ?? base.windKmh);
   const wmo = wmoToMongolian(curr.weather_code ?? 0, isDay, windKmh);
 
-  const targetHours = [6, 9, 12, 15, 18, 21];
-  const hourly: HourlySlot[] = targetHours.map((hr) => {
-    const hIdx = hr;
+  const hourlyTimes: string[] = Array.isArray(w.hourly?.time) ? w.hourly.time : [];
+  const currHourPrefix = typeof curr.time === 'string' ? curr.time.slice(0, 13) : '';
+  const foundHourIdx = currHourPrefix
+    ? hourlyTimes.findIndex((t) => typeof t === 'string' && t.startsWith(currHourPrefix))
+    : -1;
+  const startHourIdx = foundHourIdx >= 0 ? foundHourIdx : getUlaanbaatarNow().hour;
+
+  const hourly: HourlySlot[] = Array.from({ length: 24 }, (_, offset) => {
+    const hIdx = startHourIdx + offset;
+    const rawTime = hourlyTimes[hIdx];
+    const timeStr = rawTime
+      ? extractTimeHHMM(rawTime)
+      : `${String((startHourIdx + offset) % 24).padStart(2, '0')}:00`;
+    const hr = Number.parseInt(timeStr.slice(0, 2), 10);
+    const safeHr = Number.isFinite(hr) ? hr : (startHourIdx + offset) % 24;
+
     const hTemp = w.hourly?.temperature_2m?.[hIdx];
     const hFeels = w.hourly?.apparent_temperature?.[hIdx];
     const hWind = w.hourly?.wind_speed_10m?.[hIdx];
@@ -65,12 +83,12 @@ function mergeOpenMeteoIntoCity(base: CityWeatherData, w: any, aq: any): CityWea
     const hPrecip = w.hourly?.precipitation_probability?.[hIdx];
     const hHum = w.hourly?.relative_humidity_2m?.[hIdx];
     const hCode = w.hourly?.weather_code?.[hIdx] ?? 0;
-    const hIsDay = hr >= 8 && hr <= 17;
+    const hIsDay = safeHr >= 8 && safeHr <= 17;
     const hWmo = wmoToMongolian(hCode, hIsDay, hWind ?? 0);
 
     return {
-      time: `${String(hr).padStart(2, '0')}:00`,
-      hour: hr,
+      time: timeStr,
+      hour: safeHr,
       tempC: typeof hTemp === 'number' ? Math.round(hTemp) : base.currentTempC,
       feelsLikeC: typeof hFeels === 'number' ? Math.round(hFeels) : base.feelsLikeC,
       windKmh: typeof hWind === 'number' ? Math.round(hWind) : windKmh,
@@ -153,7 +171,7 @@ function mergeOpenMeteoIntoCity(base: CityWeatherData, w: any, aq: any): CityWea
         ? Number((aq.current.carbon_monoxide / 1000).toFixed(2))
         : base.co,
     o3: typeof aq?.current?.ozone === 'number' ? Math.round(aq.current.ozone) : base.o3,
-    hourly: hourly.length === 6 ? hourly : base.hourly,
+    hourly: hourly.length >= 12 ? hourly : base.hourly,
     daily: daily.length > 0 ? daily : base.daily,
     advisoryMn: base.advisoryMn,
   };

@@ -1,6 +1,8 @@
 import {
   AlertTriangle,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Compass,
   Droplets,
@@ -65,13 +67,14 @@ export function WeatherView({
 }: WeatherViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [selectedHourIdx, setSelectedHourIdx] = useState(2); // 12:00 default
+  const [selectedHourIdx, setSelectedHourIdx] = useState(0); // Current hour default
   const [selectedDayIdx, setSelectedDayIdx] = useState<number | null>(null);
   const [showExtraConditions, setShowExtraConditions] = useState(false);
   const [bgImgFailed, setBgImgFailed] = useState(false);
 
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const hourlyScrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -113,21 +116,31 @@ export function WeatherView({
   }, [searchQuery]);
 
   const aqiTier = getAqiTier(selectedCity.aqi);
-  const activeHour = selectedCity.hourly[selectedHourIdx] ?? selectedCity.hourly[0];
+  const hourlyList = selectedCity.hourly;
+  const safeHourIdx = selectedHourIdx < hourlyList.length ? selectedHourIdx : 0;
+  const activeHour = hourlyList[safeHourIdx] ?? hourlyList[0];
 
-  // Dynamic SVG curve for the 6 hourly slots
+  const HOUR_COL_PX = 84;
+  const HOUR_GAP_PX = 10;
+  const hourlyStripWidth = Math.max(
+    540,
+    hourlyList.length * HOUR_COL_PX + Math.max(0, hourlyList.length - 1) * HOUR_GAP_PX
+  );
+
+  // Dynamic SVG curve aligned 1:1 above each 1-hour slot column
   const curvePoints = useMemo(() => {
-    const temps = selectedCity.hourly.map((h) => h.tempC);
+    if (hourlyList.length === 0) return [];
+    const temps = hourlyList.map((h) => h.tempC);
     const minT = Math.min(...temps);
     const maxT = Math.max(...temps);
     const span = Math.max(1, maxT - minT);
-    const xs = [45, 155, 265, 375, 485, 565];
-    return selectedCity.hourly.map((slot, i) => {
+    return hourlyList.map((slot, i) => {
       const norm = (slot.tempC - minT) / span;
-      const y = 36 - norm * 26;
-      return { x: xs[i] ?? 45 + i * 100, y: Number(y.toFixed(1)), slot };
+      const y = 38 - norm * 28;
+      const x = i * (HOUR_COL_PX + HOUR_GAP_PX) + HOUR_COL_PX / 2;
+      return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), slot };
     });
-  }, [selectedCity.hourly]);
+  }, [hourlyList]);
 
   const curvePathD = useMemo(() => {
     if (curvePoints.length < 2) return '';
@@ -394,83 +407,124 @@ export function WeatherView({
           </div>
         </section>
 
-        {/* Today's Hourly Forecast */}
+        {/* Hourly 1-Hour Interval Forecast (24h) */}
         <section
-          aria-label="Өнөөдрийн цаг тутмын мэдээ"
+          aria-label="Цаг тутмын (1 цагийн зайтай) мэдээ"
           className="rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-5 lg:p-6 flex flex-col gap-4"
         >
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-label text-xs font-semibold tracking-wider uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Өнөөдрийн мэдээ
-            </h2>
-            <span className="font-mono text-xs text-light-primary dark:text-dark-primary tabular-nums">
-              06:00 – 21:00 УБ
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <h2 className="font-label text-xs font-semibold tracking-wider uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Цаг тутмын мэдээ (1 цагаар)
+              </h2>
+              <span className="font-mono text-xs text-light-primary dark:text-dark-primary tabular-nums">
+                {hourlyList[0]?.time ?? '00:00'} – {hourlyList[hourlyList.length - 1]?.time ?? '23:00'} УБ
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-label="Өмнөх цагууд руу гүйлгэх"
+                onClick={() => {
+                  hourlyScrollRef.current?.scrollBy({ left: -280, behavior: 'smooth' });
+                }}
+                className="w-7 h-7 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Дараагийн цагууд руу гүйлгэх"
+                onClick={() => {
+                  hourlyScrollRef.current?.scrollBy({ left: 280, behavior: 'smooth' });
+                }}
+                className="w-7 h-7 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
-          {/* Smooth Temperature Curve */}
-          <div className="w-full px-4 hidden sm:block" aria-hidden="true">
-            <svg viewBox="0 0 610 46" className="w-full h-11 overflow-visible" fill="none">
-              <defs>
-                <linearGradient id="hourlyCurveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#8ED5FF" />
-                  <stop offset="55%" stopColor="#FFB95F" />
-                  <stop offset="100%" stopColor="#8ED5FF" />
-                </linearGradient>
-              </defs>
-              <path d={curvePathD} stroke="url(#hourlyCurveGrad)" strokeWidth="2.5" strokeLinecap="round" />
-              {curvePoints.map((pt, idx) => {
-                const isActive = idx === selectedHourIdx;
-                return (
-                  <circle
-                    key={pt.slot.time}
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={isActive ? 5 : 3.5}
-                    fill={isActive ? '#FFB95F' : '#8ED5FF'}
-                    stroke="#0E131D"
-                    strokeWidth={isActive ? 2 : 1}
-                  />
-                );
-              })}
-            </svg>
-          </div>
-
-          {/* 6-Slot Hourly Interactive Grid */}
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
-            {selectedCity.hourly.map((slot, idx) => {
-              const isActive = idx === selectedHourIdx;
-              return (
-                <button
-                  key={slot.time}
-                  type="button"
-                  onClick={() => setSelectedHourIdx(idx)}
-                  aria-pressed={isActive}
-                  className={`rounded-[12px] p-3 flex flex-col items-center gap-2 transition-colors duration-150 border ${
-                    isActive
-                      ? 'bg-light-surface-container-high dark:bg-dark-surface-container-high border-light-primary dark:border-dark-primary'
-                      : 'bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                  }`}
+          {/* Horizontally Scrollable 24-Hour Curve + 1-Hour Interval Cards */}
+          <div ref={hourlyScrollRef} className="w-full overflow-x-auto pb-2">
+            <div style={{ width: `${hourlyStripWidth}px` }} className="flex flex-col gap-2.5">
+              {/* Aligned Smooth Temperature Curve */}
+              <div className="w-full" aria-hidden="true">
+                <svg
+                  viewBox={`0 0 ${hourlyStripWidth} 48`}
+                  style={{ width: `${hourlyStripWidth}px`, height: '48px' }}
+                  className="overflow-visible"
+                  fill="none"
                 >
-                  <span
-                    className={`font-mono text-[11px] tabular-nums ${
-                      isActive
-                        ? 'text-light-primary dark:text-dark-primary font-semibold'
-                        : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
-                    }`}
-                  >
-                    {slot.time}
-                  </span>
-                  <WeatherIcon condition={slot.condition} className="w-6 h-6" />
-                  <span className="font-headline text-lg font-semibold text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                    {formatTemp(slot.tempC, settings.tempUnit)}
-                  </span>
-                  <span className="font-mono text-[11px] text-light-outline dark:text-dark-outline tabular-nums whitespace-nowrap">
-                    {idx === 2 ? 'Одоо' : formatWind(slot.windKmh, settings.windUnit)}
-                  </span>
-                </button>
-              );
-            })}
+                  <defs>
+                    <linearGradient id="hourlyCurveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stopColor="#8ED5FF" />
+                      <stop offset="50%" stopColor="#FFB95F" />
+                      <stop offset="100%" stopColor="#8ED5FF" />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    d={curvePathD}
+                    stroke="url(#hourlyCurveGrad)"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                  />
+                  {curvePoints.map((pt, idx) => {
+                    const isActive = idx === safeHourIdx;
+                    return (
+                      <circle
+                        key={`${pt.slot.time}-${idx}`}
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={isActive ? 5 : 3}
+                        fill={isActive ? '#FFB95F' : '#8ED5FF'}
+                        stroke="#0E131D"
+                        strokeWidth={isActive ? 2 : 1}
+                      />
+                    );
+                  })}
+                </svg>
+              </div>
+
+              {/* 24 Interactive 1-Hour Slot Cards */}
+              <div className="flex items-stretch gap-2.5">
+                {hourlyList.map((slot, idx) => {
+                  const isActive = idx === safeHourIdx;
+                  return (
+                    <button
+                      key={`${slot.time}-${idx}`}
+                      type="button"
+                      onClick={() => setSelectedHourIdx(idx)}
+                      aria-pressed={isActive}
+                      style={{ width: `${HOUR_COL_PX}px` }}
+                      className={`shrink-0 rounded-[12px] py-3 px-2 flex flex-col items-center gap-2 transition-colors duration-150 border ${
+                        isActive
+                          ? 'bg-light-surface-container-high dark:bg-dark-surface-container-high border-light-primary dark:border-dark-primary'
+                          : 'bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+                      }`}
+                    >
+                      <span
+                        className={`font-mono text-[11px] tabular-nums ${
+                          isActive
+                            ? 'text-light-primary dark:text-dark-primary font-semibold'
+                            : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                        }`}
+                      >
+                        {slot.time}
+                      </span>
+                      <WeatherIcon condition={slot.condition} className="w-6 h-6" />
+                      <span className="font-headline text-lg font-semibold text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                        {formatTemp(slot.tempC, settings.tempUnit)}
+                      </span>
+                      <span className="font-mono text-[11px] text-light-outline dark:text-dark-outline tabular-nums whitespace-nowrap">
+                        {idx === 0 ? 'Одоо' : formatWind(slot.windKmh, settings.windUnit)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           {/* Selected Hour Detail Line */}

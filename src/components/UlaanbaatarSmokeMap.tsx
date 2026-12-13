@@ -9,11 +9,14 @@ import {
   useApiLoadingStatus,
   useMap,
 } from '@vis.gl/react-google-maps';
-import { Layers, Navigation } from 'lucide-react';
+import L from 'leaflet';
+import { Layers, Navigation, Satellite } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { WaqiStation } from '../types/weather';
 import { getAqiTier } from '../utils/formatters';
-import { formatDistanceMn, haversineKm, UB_PRESET_LOCATIONS } from '../utils/geoSmoke';
+import { formatDistanceMn, haversineKm } from '../utils/geoSmoke';
+
+type BaseMapStyle = 'hybrid' | 'satellite' | 'roadmap';
 
 interface UlaanbaatarSmokeMapProps {
   userLat: number;
@@ -26,6 +29,21 @@ interface UlaanbaatarSmokeMapProps {
   heightClassName?: string;
   onSelectCoordinate: (lat: number, lng: number) => void;
   onSelectStation: (station: WaqiStation) => void;
+}
+
+const ESRI_SATELLITE_URL =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const ESRI_LABELS_URL =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
+const OSM_ROADMAP_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
 }
 
 function getAqiMarkerPalette(aqi: number): {
@@ -44,6 +62,44 @@ function getAqiMarkerPalette(aqi: number): {
     return { bg: '#7C2D12', border: '#FB923C', text: '#FFF7ED', fillHex: '#FB923C' };
   }
   return { bg: '#881337', border: '#FB7185', text: '#FFF1F2', fillHex: '#FB7185' };
+}
+
+function MapTypeSelector({
+  baseStyle,
+  onChange,
+}: {
+  baseStyle: BaseMapStyle;
+  onChange: (style: BaseMapStyle) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Газрын зургийн төрөл"
+      className="inline-flex items-center gap-0.5 rounded-full bg-slate-900/90 border border-slate-600/80 p-0.5 backdrop-blur-md shadow-md"
+    >
+      {(
+        [
+          { id: 'hybrid', label: 'Хиймэл дагуул' },
+          { id: 'satellite', label: 'Цэвэр сансар' },
+          { id: 'roadmap', label: 'Замын зураг' },
+        ] as { id: BaseMapStyle; label: string }[]
+      ).map((opt) => (
+        <button
+          key={opt.id}
+          type="button"
+          onClick={() => onChange(opt.id)}
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-label text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
+            baseStyle === opt.id
+              ? 'bg-sky-400 text-slate-950'
+              : 'text-slate-200 hover:text-white'
+          }`}
+        >
+          {opt.id === 'hybrid' && <Satellite className="w-3 h-3" aria-hidden="true" />}
+          <span>{opt.label}</span>
+        </button>
+      ))}
+    </div>
+  );
 }
 
 function MapCameraSync({
@@ -100,7 +156,6 @@ function SmokePlumeCirclesOverlay({
     for (const st of stations) {
       const palette = getAqiMarkerPalette(st.aqi);
 
-      // Outer dispersion plume
       created.push(
         new google.maps.Circle({
           map,
@@ -109,11 +164,10 @@ function SmokePlumeCirclesOverlay({
           clickable: false,
           strokeWeight: 0,
           fillColor: palette.fillHex,
-          fillOpacity: 0.14,
+          fillOpacity: 0.16,
         })
       );
 
-      // Inner core plume
       created.push(
         new google.maps.Circle({
           map,
@@ -121,15 +175,14 @@ function SmokePlumeCirclesOverlay({
           radius: 1200,
           clickable: false,
           strokeColor: palette.border,
-          strokeOpacity: 0.45,
+          strokeOpacity: 0.5,
           strokeWeight: 1,
           fillColor: palette.fillHex,
-          fillOpacity: 0.28,
+          fillOpacity: 0.3,
         })
       );
     }
 
-    // Subtle radius halo around user's selected/GPS spot
     const userPalette = getAqiMarkerPalette(localAqi);
     created.push(
       new google.maps.Circle({
@@ -138,10 +191,10 @@ function SmokePlumeCirclesOverlay({
         radius: 900,
         clickable: false,
         strokeColor: '#38BDF8',
-        strokeOpacity: 0.65,
+        strokeOpacity: 0.75,
         strokeWeight: 1.5,
         fillColor: userPalette.fillHex,
-        fillOpacity: 0.16,
+        fillOpacity: 0.18,
       })
     );
 
@@ -204,127 +257,10 @@ function StationMarker({
 }
 
 /**
- * Fallback interactive Ulaanbaatar map when Google Maps JS API is unavailable or blocked
+ * Real interactive Leaflet Satellite Imagery map (Esri World Imagery + Labels)
+ * Used seamlessly whenever Google Maps JS API key is not configured or unavailable.
  */
-function FallbackUbInteractiveMap({
-  userLat,
-  userLng,
-  localAqi,
-  stations,
-  heightClassName,
-  onSelectCoordinate,
-  onSelectStation,
-}: Pick<
-  UlaanbaatarSmokeMapProps,
-  | 'userLat'
-  | 'userLng'
-  | 'localAqi'
-  | 'stations'
-  | 'heightClassName'
-  | 'onSelectCoordinate'
-  | 'onSelectStation'
->) {
-  // UB bounds roughly lat: 47.84..47.99, lng: 106.76..107.06
-  const minLat = 47.84;
-  const maxLat = 47.99;
-  const minLng = 106.76;
-  const maxLng = 107.06;
-
-  const toPct = (lat: number, lng: number) => ({
-    x: Math.min(94, Math.max(6, ((lng - minLng) / (maxLng - minLng)) * 100)),
-    y: Math.min(92, Math.max(8, (1 - (lat - minLat) / (maxLat - minLat)) * 100)),
-  });
-
-  const userPos = toPct(userLat, userLng);
-
-  return (
-    <div
-      className={`w-full ${heightClassName ?? 'h-[360px] sm:h-[420px]'} rounded-xl overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant bg-[#0B1220] relative select-none`}
-      onClick={(e) => {
-        const rect = e.currentTarget.getBoundingClientRect();
-        const px = (e.clientX - rect.left) / rect.width;
-        const py = (e.clientY - rect.top) / rect.height;
-        const clickedLng = minLng + px * (maxLng - minLng);
-        const clickedLat = maxLat - py * (maxLat - minLat);
-        onSelectCoordinate(clickedLat, clickedLng);
-      }}
-    >
-      {/* Subtle valley grid & Tuul river silhouette */}
-      <svg
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        className="absolute inset-0 w-full h-full pointer-events-none opacity-45"
-      >
-        <path
-          d="M 4 72 Q 30 68, 52 70 T 96 63"
-          fill="none"
-          stroke="#38BDF8"
-          strokeWidth="0.9"
-          strokeOpacity="0.45"
-        />
-        <line x1="0" y1="50" x2="100" y2="50" stroke="#334155" strokeDasharray="2 2" strokeWidth="0.3" />
-        <line x1="50" y1="0" x2="50" y2="100" stroke="#334155" strokeDasharray="2 2" strokeWidth="0.3" />
-      </svg>
-
-      {/* Station Plume Halos & Pins */}
-      {stations.map((st) => {
-        const pos = toPct(st.lat, st.lon);
-        const palette = getAqiMarkerPalette(st.aqi);
-        return (
-          <div key={st.uid} style={{ left: `${pos.x}%`, top: `${pos.y}%` }} className="absolute -translate-x-1/2 -translate-y-1/2">
-            <div
-              className="w-24 h-24 rounded-full pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-25 blur-md"
-              style={{ backgroundColor: palette.fillHex }}
-            />
-            <button
-              type="button"
-              onClick={(ev) => {
-                ev.stopPropagation();
-                onSelectStation(st);
-                onSelectCoordinate(st.lat, st.lon);
-              }}
-              className="relative rounded-full px-2.5 py-1 border-2 font-mono text-xs font-bold shadow-lg"
-              style={{
-                backgroundColor: palette.bg,
-                borderColor: palette.border,
-                color: palette.text,
-              }}
-            >
-              {st.aqi}
-            </button>
-          </div>
-        );
-      })}
-
-      {/* Quick UB District Labels */}
-      {UB_PRESET_LOCATIONS.map((p) => {
-        const pos = toPct(p.lat, p.lng);
-        return (
-          <span
-            key={p.id}
-            style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
-            className="absolute -translate-x-1/2 translate-y-4 font-label text-[10px] text-slate-300/80 pointer-events-none whitespace-nowrap"
-          >
-            {p.nameMn}
-          </span>
-        );
-      })}
-
-      {/* User Pin */}
-      <div
-        style={{ left: `${userPos.x}%`, top: `${userPos.y}%` }}
-        className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none z-20"
-      >
-        <div className="flex items-center gap-1 rounded-full bg-sky-500 text-slate-950 border-2 border-white px-2.5 py-1 shadow-xl font-label text-xs font-bold">
-          <Navigation className="w-3 h-3 fill-current" />
-          <span>{localAqi} AQI</span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function MapContent({
+function SatelliteUbInteractiveMap({
   userLat,
   userLng,
   locationLabel,
@@ -336,9 +272,306 @@ function MapContent({
   onSelectCoordinate,
   onSelectStation,
 }: UlaanbaatarSmokeMapProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const tileGroupRef = useRef<L.LayerGroup | null>(null);
+  const overlayGroupRef = useRef<L.LayerGroup | null>(null);
+  const onSelectCoordRef = useRef(onSelectCoordinate);
+  const onSelectStationRef = useRef(onSelectStation);
+
+  const [baseStyle, setBaseStyle] = useState<BaseMapStyle>('hybrid');
+  const [showSmokeZones, setShowSmokeZones] = useState(true);
+
+  useEffect(() => {
+    onSelectCoordRef.current = onSelectCoordinate;
+    onSelectStationRef.current = onSelectStation;
+  });
+
+  // Initialize Leaflet map once
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || mapRef.current) return;
+
+    const map = L.map(el, {
+      center: [userLat, userLng],
+      zoom: 12,
+      minZoom: 9,
+      maxZoom: 18,
+      zoomControl: false,
+      attributionControl: true,
+    });
+
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+    const tileGroup = L.layerGroup().addTo(map);
+    const overlayGroup = L.layerGroup().addTo(map);
+
+    map.on('click', (ev: L.LeafletMouseEvent) => {
+      onSelectCoordRef.current(ev.latlng.lat, ev.latlng.lng);
+    });
+
+    mapRef.current = map;
+    tileGroupRef.current = tileGroup;
+    overlayGroupRef.current = overlayGroup;
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      tileGroupRef.current = null;
+      overlayGroupRef.current = null;
+    };
+  }, []);
+
+  // Update satellite / roadmap tile layers
+  useEffect(() => {
+    const tileGroup = tileGroupRef.current;
+    if (!tileGroup) return;
+
+    tileGroup.clearLayers();
+
+    if (baseStyle === 'roadmap') {
+      L.tileLayer(OSM_ROADMAP_URL, {
+        maxZoom: 18,
+        attribution: '&copy; OpenStreetMap',
+      }).addTo(tileGroup);
+    } else {
+      L.tileLayer(ESRI_SATELLITE_URL, {
+        maxZoom: 18,
+        attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
+      }).addTo(tileGroup);
+
+      if (baseStyle === 'hybrid') {
+        L.tileLayer(ESRI_LABELS_URL, {
+          maxZoom: 18,
+          pane: 'overlayPane',
+        }).addTo(tileGroup);
+      }
+    }
+  }, [baseStyle]);
+
+  // Pan smoothly when preset/station changes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || panTrigger === 0) return;
+    map.panTo([userLat, userLng], { animate: true });
+  }, [userLat, userLng, panTrigger]);
+
+  const stationKey = stations
+    .map((s) => `${s.uid}:${s.aqi}:${s.lat.toFixed(4)},${s.lon.toFixed(4)}`)
+    .join('|');
+
+  // Render smoke plume circles, WAQI station markers, and user pin
+  useEffect(() => {
+    const overlay = overlayGroupRef.current;
+    if (!overlay) return;
+
+    overlay.clearLayers();
+
+    if (showSmokeZones) {
+      for (const st of stations) {
+        const palette = getAqiMarkerPalette(st.aqi);
+
+        L.circle([st.lat, st.lon], {
+          radius: 2600,
+          interactive: false,
+          stroke: false,
+          fillColor: palette.fillHex,
+          fillOpacity: 0.18,
+        }).addTo(overlay);
+
+        L.circle([st.lat, st.lon], {
+          radius: 1200,
+          interactive: false,
+          color: palette.border,
+          opacity: 0.55,
+          weight: 1,
+          fillColor: palette.fillHex,
+          fillOpacity: 0.3,
+        }).addTo(overlay);
+      }
+
+      const userPalette = getAqiMarkerPalette(localAqi);
+      L.circle([userLat, userLng], {
+        radius: 900,
+        interactive: false,
+        color: '#38BDF8',
+        opacity: 0.85,
+        weight: 1.5,
+        fillColor: userPalette.fillHex,
+        fillOpacity: 0.2,
+      }).addTo(overlay);
+    }
+
+    // Station markers
+    for (const st of stations) {
+      const palette = getAqiMarkerPalette(st.aqi);
+      const isSelected = st.uid === selectedStationUid;
+      const distText = formatDistanceMn(haversineKm(userLat, userLng, st.lat, st.lon));
+
+      const icon = L.divIcon({
+        className: 'tenger-leaflet-marker',
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+        html: `<div style="transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:9999px;background:${palette.bg};border:2px solid ${palette.border};color:${palette.text};font-family:'Red Hat Mono',monospace;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.45);${
+          isSelected ? 'outline:2px solid #ffffff;' : ''
+        }"><span>${st.aqi}</span><span style="font-size:10px;opacity:0.9;">${escapeHtml(
+          distText
+        )}</span></div>`,
+      });
+
+      const marker = L.marker([st.lat, st.lon], {
+        icon,
+        zIndexOffset: isSelected ? 800 : 100 + st.aqi,
+      }).addTo(overlay);
+
+      const popupEl = document.createElement('div');
+      popupEl.style.color = '#0f172a';
+      popupEl.style.minWidth = '165px';
+
+      const titleEl = document.createElement('div');
+      titleEl.style.fontWeight = '600';
+      titleEl.style.fontSize = '13px';
+      titleEl.textContent = st.name;
+
+      const metricEl = document.createElement('div');
+      metricEl.style.fontSize = '12px';
+      metricEl.style.marginTop = '4px';
+      metricEl.textContent = `Шууд хэмжилт: ${st.aqi} AQI · ${st.level}`;
+
+      const distEl = document.createElement('div');
+      distEl.style.fontSize = '11px';
+      distEl.style.color = '#475569';
+      distEl.style.marginTop = '2px';
+      distEl.textContent = `Таны цэгээс зай: ${distText}`;
+
+      popupEl.append(titleEl, metricEl, distEl);
+      marker.bindPopup(popupEl);
+      marker.on('click', () => {
+        onSelectStationRef.current(st);
+      });
+    }
+
+    // Selected user coordinate marker
+    const userIcon = L.divIcon({
+      className: 'tenger-leaflet-user-marker',
+      iconSize: [0, 0],
+      iconAnchor: [0, 0],
+      html: `<div style="transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:9999px;background:#0ea5e9;border:2px solid #ffffff;color:#020617;font-family:'Instrument Sans',sans-serif;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:0 6px 16px rgba(0,0,0,0.5);"><span>${localAqi} AQI</span></div>`,
+    });
+
+    const userMarker = L.marker([userLat, userLng], {
+      icon: userIcon,
+      zIndexOffset: 1000,
+    }).addTo(overlay);
+
+    const userPopupEl = document.createElement('div');
+    userPopupEl.style.color = '#0f172a';
+    userPopupEl.style.minWidth = '160px';
+
+    const uTitle = document.createElement('div');
+    uTitle.style.fontWeight = '600';
+    uTitle.style.fontSize = '13px';
+    uTitle.textContent = locationLabel;
+
+    const uMetric = document.createElement('div');
+    uMetric.style.fontSize = '12px';
+    uMetric.style.marginTop = '3px';
+    uMetric.textContent = `Тооцоолсон утаа: ${localAqi} AQI (${getAqiTier(localAqi).labelMn})`;
+
+    const uCoord = document.createElement('div');
+    uCoord.style.fontSize = '11px';
+    uCoord.style.color = '#64748b';
+    uCoord.style.marginTop = '2px';
+    uCoord.textContent = `${userLat.toFixed(4)}°N, ${userLng.toFixed(4)}°E`;
+
+    userPopupEl.append(uTitle, uMetric, uCoord);
+    userMarker.bindPopup(userPopupEl);
+  }, [
+    showSmokeZones,
+    stationKey,
+    stations,
+    selectedStationUid,
+    userLat,
+    userLng,
+    localAqi,
+    locationLabel,
+  ]);
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div
+        className={`w-full ${
+          heightClassName ?? 'h-[360px] sm:h-[420px]'
+        } rounded-xl overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant bg-[#0B1220] relative`}
+      >
+        <div ref={containerRef} className="w-full h-full z-0" />
+
+        {/* Overlay Controls: Smoke Plume Toggle + Satellite Style Switcher */}
+        <div className="absolute top-3 left-3 right-3 z-[450] flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+          <button
+            type="button"
+            onClick={() => setShowSmokeZones((v) => !v)}
+            aria-pressed={showSmokeZones}
+            className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-label text-xs font-semibold shadow-md border backdrop-blur-md transition-colors ${
+              showSmokeZones
+                ? 'bg-slate-900/90 text-sky-300 border-sky-400/60'
+                : 'bg-slate-900/80 text-slate-300 border-slate-600'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Утааны бүс: {showSmokeZones ? 'Асаалттай' : 'Унтраалттай'}</span>
+          </button>
+
+          <div className="pointer-events-auto">
+            <MapTypeSelector baseStyle={baseStyle} onChange={setBaseStyle} />
+          </div>
+        </div>
+      </div>
+
+      {/* Compact Smoke Severity Legend */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+            0–50 Сайн
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+            51–100 Дунд
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-orange-400" />
+            101–150 Эмзэг
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
+            151+ Муу/Аюултай
+          </span>
+        </div>
+        <span className="font-body">Хиймэл дагуулын зураг дээр дарж цэг шалгана уу</span>
+      </div>
+    </div>
+  );
+}
+
+function MapContent(props: UlaanbaatarSmokeMapProps) {
+  const {
+    userLat,
+    userLng,
+    locationLabel,
+    localAqi,
+    stations,
+    selectedStationUid,
+    panTrigger,
+    heightClassName,
+    onSelectCoordinate,
+    onSelectStation,
+  } = props;
+
   const status = useApiLoadingStatus();
   const [userMarkerRef, userMarker] = useAdvancedMarkerRef();
   const [showSmokeZones, setShowSmokeZones] = useState(true);
+  const [baseStyle, setBaseStyle] = useState<BaseMapStyle>('hybrid');
   const [infoMode, setInfoMode] = useState<'user' | 'station' | null>(null);
   const [activeStation, setActiveStation] = useState<{
     station: WaqiStation;
@@ -355,17 +588,7 @@ function MapContent({
   );
 
   if (status === APILoadingStatus.FAILED || status === APILoadingStatus.AUTH_FAILURE) {
-    return (
-      <FallbackUbInteractiveMap
-        userLat={userLat}
-        userLng={userLng}
-        localAqi={localAqi}
-        stations={stations}
-        heightClassName={heightClassName}
-        onSelectCoordinate={onSelectCoordinate}
-        onSelectStation={onSelectStation}
-      />
-    );
+    return <SatelliteUbInteractiveMap {...props} />;
   }
 
   return (
@@ -375,23 +598,29 @@ function MapContent({
           heightClassName ?? 'h-[360px] sm:h-[420px]'
         } rounded-xl overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant relative`}
       >
-        {/* Smoke Plume Overlay Toggle */}
-        <button
-          type="button"
-          onClick={() => setShowSmokeZones((v) => !v)}
-          aria-pressed={showSmokeZones}
-          className={`absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-label text-xs font-semibold shadow-md border backdrop-blur-md transition-colors ${
-            showSmokeZones
-              ? 'bg-slate-900/90 text-sky-300 border-sky-400/60'
-              : 'bg-slate-900/80 text-slate-300 border-slate-600'
-          }`}
-        >
-          <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Утааны бүс: {showSmokeZones ? 'Асаалттай' : 'Унтраалттай'}</span>
-        </button>
+        <div className="absolute top-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+          <button
+            type="button"
+            onClick={() => setShowSmokeZones((v) => !v)}
+            aria-pressed={showSmokeZones}
+            className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-label text-xs font-semibold shadow-md border backdrop-blur-md transition-colors ${
+              showSmokeZones
+                ? 'bg-slate-900/90 text-sky-300 border-sky-400/60'
+                : 'bg-slate-900/80 text-slate-300 border-slate-600'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Утааны бүс: {showSmokeZones ? 'Асаалттай' : 'Унтраалттай'}</span>
+          </button>
+
+          <div className="pointer-events-auto">
+            <MapTypeSelector baseStyle={baseStyle} onChange={setBaseStyle} />
+          </div>
+        </div>
 
         <GoogleMap
           mapId="DEMO_MAP_ID"
+          mapTypeId={baseStyle}
           defaultCenter={{ lat: userLat, lng: userLng }}
           defaultZoom={12}
           gestureHandling="greedy"
@@ -419,7 +648,6 @@ function MapContent({
             visible={showSmokeZones}
           />
 
-          {/* User Selected / GPS Pin */}
           <AdvancedMarker
             ref={userMarkerRef}
             position={{ lat: userLat, lng: userLng }}
@@ -436,7 +664,6 @@ function MapContent({
             </div>
           </AdvancedMarker>
 
-          {/* WAQI Station Markers */}
           {stations.map((station) => (
             <StationMarker
               key={station.uid}
@@ -447,7 +674,6 @@ function MapContent({
             />
           ))}
 
-          {/* InfoWindow for User Pin */}
           {infoMode === 'user' && userMarker && (
             <InfoWindow anchor={userMarker} onCloseClick={() => setInfoMode(null)}>
               <div className="text-slate-900 p-1 min-w-[160px]">
@@ -462,7 +688,6 @@ function MapContent({
             </InfoWindow>
           )}
 
-          {/* InfoWindow for Selected WAQI Station */}
           {infoMode === 'station' && activeStation && (
             <InfoWindow anchor={activeStation.marker} onCloseClick={() => setInfoMode(null)}>
               <div className="text-slate-900 p-1 min-w-[175px]">
@@ -509,7 +734,7 @@ function MapContent({
             151+ Муу/Аюултай
           </span>
         </div>
-        <span className="font-body">Газрын зураг дээр дарж цэг шалгана уу</span>
+        <span className="font-body">Хиймэл дагуулын зураг дээр дарж цэг шалгана уу</span>
       </div>
     </div>
   );
@@ -519,17 +744,7 @@ export function UlaanbaatarSmokeMap(props: UlaanbaatarSmokeMapProps) {
   const mapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
 
   if (!mapsApiKey || !mapsApiKey.trim()) {
-    return (
-      <FallbackUbInteractiveMap
-        userLat={props.userLat}
-        userLng={props.userLng}
-        localAqi={props.localAqi}
-        stations={props.stations}
-        heightClassName={props.heightClassName}
-        onSelectCoordinate={props.onSelectCoordinate}
-        onSelectStation={props.onSelectStation}
-      />
-    );
+    return <SatelliteUbInteractiveMap {...props} />;
   }
 
   return (

@@ -78,7 +78,8 @@
     text-wrap: balance;
   }
 
-  .gm-style img {
+  .gm-style img,
+  .leaflet-container img.leaflet-tile {
     max-width: none;
   }
 }

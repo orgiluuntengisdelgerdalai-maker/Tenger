@@ -9,7 +9,8 @@ import {
   useApiLoadingStatus,
   useMap,
 } from '@vis.gl/react-google-maps';
-import { Navigation, Snowflake, Wind } from 'lucide-react';
+import L from 'leaflet';
+import { Satellite } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppSettings, CityWeatherData, MapLayer } from '../types/weather';
 import {
@@ -19,7 +20,8 @@ import {
   getAqiTier,
   windDegToCompassMn,
 } from '../utils/formatters';
-import { WeatherIcon } from './WeatherIcon';
+
+type BaseMapStyle = 'hybrid' | 'satellite' | 'roadmap';
 
 interface MongoliaWideMapProps {
   locations: CityWeatherData[];
@@ -29,6 +31,21 @@ interface MongoliaWideMapProps {
   panTrigger: number;
   onSelectCity: (city: CityWeatherData) => void;
   onOpenDashboard: (city: CityWeatherData) => void;
+}
+
+const ESRI_SATELLITE_URL =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const ESRI_LABELS_URL =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
+const OSM_ROADMAP_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
 }
 
 function getMetricDisplay(
@@ -104,6 +121,44 @@ function getMetricDisplay(
   };
 }
 
+function MongoliaMapStyleToggle({
+  baseStyle,
+  onChange,
+}: {
+  baseStyle: BaseMapStyle;
+  onChange: (style: BaseMapStyle) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Газрын зургийн төрөл"
+      className="inline-flex items-center gap-0.5 rounded-full bg-slate-900/90 border border-slate-600/80 p-0.5 backdrop-blur-md shadow-md"
+    >
+      {(
+        [
+          { id: 'hybrid', label: 'Хиймэл дагуул' },
+          { id: 'satellite', label: 'Цэвэр сансар' },
+          { id: 'roadmap', label: 'Замын зураг' },
+        ] as { id: BaseMapStyle; label: string }[]
+      ).map((opt) => (
+        <button
+          key={opt.id}
+          type="button"
+          onClick={() => onChange(opt.id)}
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-label text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
+            baseStyle === opt.id
+              ? 'bg-sky-400 text-slate-950'
+              : 'text-slate-200 hover:text-white'
+          }`}
+        >
+          {opt.id === 'hybrid' && <Satellite className="w-3 h-3" aria-hidden="true" />}
+          <span>{opt.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function MongoliaCameraSync({
   lat,
   lon,
@@ -164,10 +219,10 @@ function MongoliaSmokeCircles({
           radius: radiusM,
           clickable: false,
           strokeColor: fillHex,
-          strokeOpacity: 0.4,
+          strokeOpacity: 0.45,
           strokeWeight: 1,
           fillColor: fillHex,
-          fillOpacity: loc.aqi > 80 ? 0.28 : 0.16,
+          fillOpacity: loc.aqi > 80 ? 0.3 : 0.18,
         })
       );
     }
@@ -225,107 +280,10 @@ function LocationPinMarker({
   );
 }
 
-function FallbackMongoliaRadarMap({
-  locations,
-  selectedCity,
-  layer,
-  settings,
-  onSelectCity,
-}: Pick<
-  MongoliaWideMapProps,
-  'locations' | 'selectedCity' | 'layer' | 'settings' | 'onSelectCity'
->) {
-  const [mapImgFailed, setMapImgFailed] = useState(false);
-
-  return (
-    <div className="relative overflow-hidden rounded-xl bg-[#090E17] border border-light-outline-variant dark:border-dark-outline-variant min-h-[460px] lg:min-h-[520px] p-4">
-      {!mapImgFailed ? (
-        <img
-          src="/src/assets/images/mongolia_topo_dark_map_1796527111919.jpg"
-          alt="Монгол орны цаг агаар ба агаарын чанарын зураг"
-          referrerPolicy="no-referrer"
-          onError={() => setMapImgFailed(true)}
-          className="absolute inset-0 w-full h-full object-cover object-center opacity-80 pointer-events-none"
-        />
-      ) : (
-        <div
-          className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_#1B2738_0%,_#090E17_75%)] pointer-events-none"
-          aria-hidden="true"
-        />
-      )}
-      <div className="absolute inset-0 bg-gradient-to-t from-[#090E17]/85 via-transparent to-[#090E17]/30 pointer-events-none" />
-
-      <div className="hidden sm:block relative w-full h-[460px] z-10">
-        {locations.map((city) => {
-          const isSelected = city.id === selectedCity.id;
-          const tier = getAqiTier(city.aqi);
-          const palette = getMetricDisplay(city, layer, settings);
-
-          return (
-            <button
-              key={city.id}
-              type="button"
-              onClick={() => onSelectCity(city)}
-              style={{ left: `${city.mapX}%`, top: `${city.mapY}%` }}
-              className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-[10px] px-2.5 py-1.5 flex items-center gap-1.5 border transition-transform duration-150 hover:scale-105 ${
-                isSelected
-                  ? 'bg-dark-surface-container-high border-dark-primary shadow-lg z-20'
-                  : 'bg-dark-surface-container/90 border-dark-outline-variant z-10'
-              }`}
-            >
-              {layer === 'wind' ? (
-                <Navigation
-                  className="w-3.5 h-3.5 text-dark-primary shrink-0"
-                  style={{ transform: `rotate(${city.windDirDeg}deg)` }}
-                />
-              ) : layer === 'snow' ? (
-                <Snowflake className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-              ) : layer === 'aqi' ? (
-                <Wind className={`w-3.5 h-3.5 shrink-0 ${tier.textClass}`} />
-              ) : (
-                <WeatherIcon condition={city.condition} className="w-3.5 h-3.5 shrink-0" />
-              )}
-              <span className="font-label text-[11px] font-semibold text-dark-on-surface whitespace-nowrap">
-                {city.nameMn}
-              </span>
-              <span className="font-mono text-[11px] text-dark-primary tabular-nums whitespace-nowrap">
-                {palette.text}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="grid grid-cols-2 gap-2 sm:hidden relative z-10">
-        {locations.slice(0, 22).map((city) => {
-          const isSelected = city.id === selectedCity.id;
-          const palette = getMetricDisplay(city, layer, settings);
-          return (
-            <button
-              key={city.id}
-              type="button"
-              onClick={() => onSelectCity(city)}
-              className={`rounded-[10px] p-2.5 flex items-center justify-between gap-2 border text-left ${
-                isSelected
-                  ? 'bg-dark-surface-container-high border-dark-primary'
-                  : 'bg-dark-surface-container/90 border-dark-outline-variant'
-              }`}
-            >
-              <span className="font-label text-xs font-semibold text-dark-on-surface truncate">
-                {city.nameMn}
-              </span>
-              <span className="font-mono text-xs text-dark-primary tabular-nums shrink-0">
-                {palette.text}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function MongoliaGoogleMapInner({
+/**
+ * Real interactive Leaflet Satellite Imagery map of Mongolia (Esri World Imagery + Labels)
+ */
+function SatelliteMongoliaMap({
   locations,
   selectedCity,
   layer,
@@ -334,7 +292,226 @@ function MongoliaGoogleMapInner({
   onSelectCity,
   onOpenDashboard,
 }: MongoliaWideMapProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const tileGroupRef = useRef<L.LayerGroup | null>(null);
+  const overlayGroupRef = useRef<L.LayerGroup | null>(null);
+  const onSelectCityRef = useRef(onSelectCity);
+  const onOpenDashboardRef = useRef(onOpenDashboard);
+
+  const [baseStyle, setBaseStyle] = useState<BaseMapStyle>('hybrid');
+
+  useEffect(() => {
+    onSelectCityRef.current = onSelectCity;
+    onOpenDashboardRef.current = onOpenDashboard;
+  });
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || mapRef.current) return;
+
+    const map = L.map(el, {
+      center: [46.85, 103.85],
+      zoom: 5,
+      minZoom: 4,
+      maxZoom: 17,
+      zoomControl: false,
+      attributionControl: true,
+    });
+
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+    const tileGroup = L.layerGroup().addTo(map);
+    const overlayGroup = L.layerGroup().addTo(map);
+
+    mapRef.current = map;
+    tileGroupRef.current = tileGroup;
+    overlayGroupRef.current = overlayGroup;
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      tileGroupRef.current = null;
+      overlayGroupRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const tileGroup = tileGroupRef.current;
+    if (!tileGroup) return;
+
+    tileGroup.clearLayers();
+
+    if (baseStyle === 'roadmap') {
+      L.tileLayer(OSM_ROADMAP_URL, {
+        maxZoom: 17,
+        attribution: '&copy; OpenStreetMap',
+      }).addTo(tileGroup);
+    } else {
+      L.tileLayer(ESRI_SATELLITE_URL, {
+        maxZoom: 17,
+        attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
+      }).addTo(tileGroup);
+
+      if (baseStyle === 'hybrid') {
+        L.tileLayer(ESRI_LABELS_URL, {
+          maxZoom: 17,
+          pane: 'overlayPane',
+        }).addTo(tileGroup);
+      }
+    }
+  }, [baseStyle]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || panTrigger === 0) return;
+    const nextZoom = Math.max(map.getZoom(), 7);
+    map.flyTo([selectedCity.lat, selectedCity.lon], nextZoom, { duration: 0.7 });
+  }, [selectedCity.lat, selectedCity.lon, panTrigger]);
+
+  const locKey = locations
+    .map(
+      (c) =>
+        `${c.id}:${c.aqi}:${c.currentTempC}:${c.windKmh}:${c.snowDepthCm}:${c.lat.toFixed(
+          2
+        )},${c.lon.toFixed(2)}`
+    )
+    .join('|');
+
+  useEffect(() => {
+    const overlay = overlayGroupRef.current;
+    if (!overlay) return;
+
+    overlay.clearLayers();
+
+    if (layer === 'aqi') {
+      for (const loc of locations) {
+        const fillHex =
+          loc.aqi <= 50
+            ? '#34D399'
+            : loc.aqi <= 100
+            ? '#FBBF24'
+            : loc.aqi <= 150
+            ? '#FB923C'
+            : '#FB7185';
+        const radiusM = loc.isSoum ? 18000 : 42000;
+        L.circle([loc.lat, loc.lon], {
+          radius: radiusM,
+          interactive: false,
+          color: fillHex,
+          opacity: 0.5,
+          weight: 1,
+          fillColor: fillHex,
+          fillOpacity: loc.aqi > 80 ? 0.3 : 0.18,
+        }).addTo(overlay);
+      }
+    }
+
+    for (const city of locations) {
+      const isSelected = city.id === selectedCity.id;
+      const palette = getMetricDisplay(city, layer, settings);
+
+      const icon = L.divIcon({
+        className: 'tenger-leaflet-city-marker',
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+        html: `<div style="transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:9999px;background:${palette.bg};border:1.5px solid ${palette.border};color:${palette.textColor};font-family:'Instrument Sans',sans-serif;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.45);${
+          isSelected ? 'outline:2px solid #ffffff;' : ''
+        }"><span style="max-width:96px;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(
+          city.nameMn
+        )}</span><span style="font-family:'Red Hat Mono',monospace;font-weight:700;">${escapeHtml(
+          palette.text
+        )}</span></div>`,
+      });
+
+      const marker = L.marker([city.lat, city.lon], {
+        icon,
+        zIndexOffset: isSelected ? 900 : city.isAimagCenter ? 300 : 120,
+      }).addTo(overlay);
+
+      const popupEl = document.createElement('div');
+      popupEl.style.color = '#0f172a';
+      popupEl.style.minWidth = '185px';
+
+      const titleEl = document.createElement('div');
+      titleEl.style.fontWeight = '600';
+      titleEl.style.fontSize = '13px';
+      titleEl.textContent = city.nameMn;
+
+      const regionEl = document.createElement('div');
+      regionEl.style.fontSize = '11px';
+      regionEl.style.color = '#64748b';
+      regionEl.textContent = city.regionMn;
+
+      const mainMetricEl = document.createElement('div');
+      mainMetricEl.style.fontSize = '12px';
+      mainMetricEl.style.marginTop = '5px';
+      mainMetricEl.style.fontFamily = "'Red Hat Mono', monospace";
+      mainMetricEl.textContent = `${formatTemp(city.currentTempC, settings.tempUnit)} · ${
+        city.aqi
+      } AQI (${getAqiTier(city.aqi).shortMn})`;
+
+      const subMetricEl = document.createElement('div');
+      subMetricEl.style.fontSize = '11px';
+      subMetricEl.style.color = '#475569';
+      subMetricEl.style.marginTop = '2px';
+      subMetricEl.style.fontFamily = "'Red Hat Mono', monospace";
+      subMetricEl.textContent = `PM2.5: ${city.pm25} µg/m³ · ${formatPressure(
+        city.pressureHpa,
+        settings.pressureUnit
+      )}`;
+
+      const btnEl = document.createElement('button');
+      btnEl.type = 'button';
+      btnEl.style.marginTop = '8px';
+      btnEl.style.fontSize = '12px';
+      btnEl.style.fontWeight = '600';
+      btnEl.style.color = '#0369a1';
+      btnEl.style.cursor = 'pointer';
+      btnEl.textContent = 'Дэлгэрэнгүй самбар нээх →';
+      btnEl.addEventListener('click', () => {
+        onOpenDashboardRef.current(city);
+      });
+
+      popupEl.append(titleEl, regionEl, mainMetricEl, subMetricEl, btnEl);
+      marker.bindPopup(popupEl);
+      marker.on('click', () => {
+        onSelectCityRef.current(city);
+      });
+    }
+  }, [
+    locKey,
+    locations,
+    selectedCity.id,
+    layer,
+    settings.tempUnit,
+    settings.windUnit,
+    settings.pressureUnit,
+  ]);
+
+  return (
+    <div className="w-full h-[460px] sm:h-[520px] rounded-xl overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant bg-[#090E17] relative">
+      <div ref={containerRef} className="w-full h-full z-0" />
+      <div className="absolute top-3 right-3 z-[450]">
+        <MongoliaMapStyleToggle baseStyle={baseStyle} onChange={setBaseStyle} />
+      </div>
+    </div>
+  );
+}
+
+function MongoliaGoogleMapInner(props: MongoliaWideMapProps) {
+  const {
+    locations,
+    selectedCity,
+    layer,
+    settings,
+    panTrigger,
+    onSelectCity,
+    onOpenDashboard,
+  } = props;
+
   const status = useApiLoadingStatus();
+  const [baseStyle, setBaseStyle] = useState<BaseMapStyle>('hybrid');
   const [activeInfo, setActiveInfo] = useState<{
     city: CityWeatherData;
     marker: google.maps.marker.AdvancedMarkerElement;
@@ -349,21 +526,18 @@ function MongoliaGoogleMapInner({
   );
 
   if (status === APILoadingStatus.FAILED || status === APILoadingStatus.AUTH_FAILURE) {
-    return (
-      <FallbackMongoliaRadarMap
-        locations={locations}
-        selectedCity={selectedCity}
-        layer={layer}
-        settings={settings}
-        onSelectCity={onSelectCity}
-      />
-    );
+    return <SatelliteMongoliaMap {...props} />;
   }
 
   return (
     <div className="w-full h-[460px] sm:h-[520px] rounded-xl overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant relative">
+      <div className="absolute top-3 left-3 z-10">
+        <MongoliaMapStyleToggle baseStyle={baseStyle} onChange={setBaseStyle} />
+      </div>
+
       <GoogleMap
         mapId="DEMO_MAP_ID"
+        mapTypeId={baseStyle}
         defaultCenter={{ lat: 46.85, lng: 103.85 }}
         defaultZoom={5}
         gestureHandling="greedy"
@@ -423,15 +597,7 @@ export function MongoliaWideMap(props: MongoliaWideMapProps) {
   const mapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
 
   if (!mapsApiKey || !mapsApiKey.trim()) {
-    return (
-      <FallbackMongoliaRadarMap
-        locations={props.locations}
-        selectedCity={props.selectedCity}
-        layer={props.layer}
-        settings={props.settings}
-        onSelectCity={props.onSelectCity}
-      />
-    );
+    return <SatelliteMongoliaMap {...props} />;
   }
 
   return (
