@@ -1,3 +1,4 @@
+import { onAuthStateChanged, type User } from 'firebase/auth';
 import { useCallback, useEffect, useState } from 'react';
 import { AiAdvisorView } from './components/AiAdvisorView';
 import { AirQualityView } from './components/AirQualityView';
@@ -12,7 +13,7 @@ import {
   buildFallbackCityFromSoum,
   INITIAL_MONGOLIA_CITIES,
 } from './data/mongoliaData';
-import './firebase';
+import { auth, resolveUserAdminAndSyncProfile } from './firebase';
 import { useLocationSmoke } from './hooks/useLocationSmoke';
 import { fetchAirFromBackend, type AirFetchResult } from './services/airApi';
 import { fetchLocationsWeatherAndAir, fetchMongoliaLiveWeather } from './services/weatherApi';
@@ -80,8 +81,37 @@ export function App() {
   const [updatedAtMn, setUpdatedAtMn] = useState<string>('11:51 УБ');
   const [clock, setClock] = useState(() => getUlaanbaatarNow());
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState<boolean>(false);
+  const [authReady, setAuthReady] = useState<boolean>(false);
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [isAdmin, setIsAdmin] = useState<boolean>(false);
 
   const locationSmoke = useLocationSmoke(airResult?.data.stations ?? []);
+
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (!active) return;
+      setAuthUser(user);
+      setAuthReady(true);
+      if (!user) {
+        setIsAdmin(false);
+        return;
+      }
+      void resolveUserAdminAndSyncProfile(user)
+        .then((adminFlag) => {
+          if (active) setIsAdmin(adminFlag);
+        })
+        .catch(() => {
+          if (active) {
+            setIsAdmin(user.uid === 'HNiqeGbtO2XvjAR7mHhq7XZMbDi1');
+          }
+        });
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
 
   // Listen for Google Maps Platform Demo Key quota exhaustion
   useEffect(() => {
@@ -303,6 +333,9 @@ export function App() {
             isLoading={isLoading}
             updatedAtMn={updatedAtMn}
             onRefresh={() => void loadWeather(true)}
+            authReady={authReady}
+            authUser={authUser}
+            isAdmin={isAdmin}
           />
         )}
       </NavigationShell>

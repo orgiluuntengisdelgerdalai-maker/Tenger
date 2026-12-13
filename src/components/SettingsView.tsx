@@ -1,4 +1,17 @@
-import { RefreshCw } from 'lucide-react';
+import type { User } from 'firebase/auth';
+import { LogIn, LogOut, RefreshCw, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import {
+  clearAirCacheSnapshot,
+  grantAdminAccess,
+  isValidFirestoreId,
+  listAdminGrants,
+  revokeAdminAccess,
+  ROOT_ADMIN_UID,
+  signInWithGoogle,
+  signOutUser,
+  type AdminGrantItem,
+} from '../firebase';
 import type { AppSettings, PressureUnit, TempUnit, WindUnit } from '../types/weather';
 
 interface SettingsViewProps {
@@ -8,6 +21,9 @@ interface SettingsViewProps {
   isLoading: boolean;
   updatedAtMn: string;
   onRefresh: () => void;
+  authReady: boolean;
+  authUser: User | null;
+  isAdmin: boolean;
 }
 
 export function SettingsView({
@@ -17,7 +33,137 @@ export function SettingsView({
   isLoading,
   updatedAtMn,
   onRefresh,
+  authReady,
+  authUser,
+  isAdmin,
 }: SettingsViewProps) {
+  const [authBusy, setAuthBusy] = useState(false);
+  const [adminBusy, setAdminBusy] = useState(false);
+  const [adminGrants, setAdminGrants] = useState<AdminGrantItem[]>([]);
+  const [newAdminUid, setNewAdminUid] = useState('');
+  const [newAdminNote, setNewAdminNote] = useState('');
+  const [accountNotice, setAccountNotice] = useState<{
+    type: 'ok' | 'err';
+    text: string;
+  } | null>(null);
+
+  const loadGrants = useCallback(async () => {
+    if (!authReady || !authUser || !isAdmin) {
+      setAdminGrants([]);
+      return;
+    }
+    try {
+      const items = await listAdminGrants();
+      setAdminGrants(items);
+    } catch {
+      setAdminGrants([]);
+    }
+  }, [authReady, authUser, isAdmin]);
+
+  useEffect(() => {
+    void loadGrants();
+  }, [loadGrants]);
+
+  const handleSignIn = async () => {
+    setAuthBusy(true);
+    setAccountNotice(null);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setAccountNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Нэвтрэх үед алдаа гарлаа.',
+      });
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setAuthBusy(true);
+    setAccountNotice(null);
+    try {
+      await signOutUser();
+    } catch (err) {
+      setAccountNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Гарах үед алдаа гарлаа.',
+      });
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleClearCacheAndRefresh = async () => {
+    setAdminBusy(true);
+    setAccountNotice(null);
+    try {
+      await clearAirCacheSnapshot();
+      onRefresh();
+      setAccountNotice({
+        type: 'ok',
+        text: 'Кэш амжилттай цэвэрлэгдэж шууд шинэчлэлт эхэллээ.',
+      });
+    } catch (err) {
+      setAccountNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Кэш цэвэрлэхэд алдаа гарлаа.',
+      });
+    } finally {
+      setAdminBusy(false);
+    }
+  };
+
+  const handleGrantAdmin = async (e: FormEvent) => {
+    e.preventDefault();
+    const cleanUid = newAdminUid.trim();
+    if (!isValidFirestoreId(cleanUid)) {
+      setAccountNotice({
+        type: 'err',
+        text: 'UID буруу байна. Зөвхөн латин үсэг, тоо, _ болон - тэмдэгт оруулна уу.',
+      });
+      return;
+    }
+    setAdminBusy(true);
+    setAccountNotice(null);
+    try {
+      await grantAdminAccess(cleanUid, newAdminNote);
+      setNewAdminUid('');
+      setNewAdminNote('');
+      await loadGrants();
+      setAccountNotice({
+        type: 'ok',
+        text: `${cleanUid} хэрэглэгчид админ эрх нэмэгдлээ.`,
+      });
+    } catch (err) {
+      setAccountNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Админ эрх нэмэхэд алдаа гарлаа.',
+      });
+    } finally {
+      setAdminBusy(false);
+    }
+  };
+
+  const handleRevokeAdmin = async (uid: string) => {
+    setAdminBusy(true);
+    setAccountNotice(null);
+    try {
+      await revokeAdminAccess(uid);
+      await loadGrants();
+      setAccountNotice({
+        type: 'ok',
+        text: `${uid} хэрэглэгчийн админ эрхийг хаслаа.`,
+      });
+    } catch (err) {
+      setAccountNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Эрх хасахад алдаа гарлаа.',
+      });
+    } finally {
+      setAdminBusy(false);
+    }
+  };
   return (
     <div className="grid grid-cols-1 lg:grid-cols-11 gap-6 items-start">
       {/* Main Column */}
@@ -233,6 +379,186 @@ export function SettingsView({
               );
             })}
           </div>
+        </section>
+
+        {/* Account & Firebase Admin Access */}
+        <section
+          aria-label="Бүртгэл ба Админ эрх"
+          className="rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-5 lg:p-6 flex flex-col gap-4"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-label text-xs font-semibold uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Бүртгэл ба Админ эрх
+            </h2>
+            {authUser && isAdmin && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 px-3 py-1 font-label text-xs font-semibold">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Админ эрхтэй</span>
+              </span>
+            )}
+          </div>
+
+          {!authReady ? (
+            <p className="font-body text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Бүртгэлийн төлөвийг шалгаж байна...
+            </p>
+          ) : !authUser ? (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-[12px] bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-4">
+              <div>
+                <p className="font-label text-sm font-semibold text-light-on-surface dark:text-dark-on-surface">
+                  Firebase бүртгэлээр нэвтрэх
+                </p>
+                <p className="font-body text-xs sm:text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Админ эрхээр өгөгдлийн сангийн кэш болон эрхийн жагсаалтыг удирдах боломжтой.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleSignIn()}
+                disabled={authBusy}
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary px-4 py-2 font-label text-xs font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 shrink-0"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>{authBusy ? 'Нэвтэрч байна...' : 'Google-ээр нэвтрэх'}</span>
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[12px] bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-4">
+                <div className="min-w-0">
+                  <p className="font-label text-sm font-semibold text-light-on-surface dark:text-dark-on-surface truncate">
+                    {authUser.displayName || authUser.email || 'Хэрэглэгч'}
+                  </p>
+                  <p className="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                    {authUser.email}
+                  </p>
+                  <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1 break-all">
+                    UID: {authUser.uid}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  disabled={authBusy}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant px-3.5 py-1.5 font-label text-xs font-semibold text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-highest dark:hover:bg-dark-surface-container-highest transition-colors disabled:opacity-50 shrink-0"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Гарах</span>
+                </button>
+              </div>
+
+              {isAdmin && (
+                <div className="flex flex-col gap-4 rounded-[12px] bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <p className="font-label text-sm font-semibold text-light-on-surface dark:text-dark-on-surface">
+                        Өгөгдлийн сангийн кэш удирдлага
+                      </p>
+                      <p className="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        10 минутын хүлээлтгүйгээр WAQI кэшийг цэвэрлэж шууд шинэчилнэ.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleClearCacheAndRefresh()}
+                      disabled={adminBusy}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary px-4 py-2 font-label text-xs font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 shrink-0"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${adminBusy ? 'animate-spin' : ''}`} />
+                      <span>Кэш цэвэрлээд шинэчлэх</span>
+                    </button>
+                  </div>
+
+                  <div className="border-t border-light-outline-variant dark:border-dark-outline-variant pt-4 flex flex-col gap-3">
+                    <span className="font-label text-xs font-semibold text-light-on-surface dark:text-dark-on-surface">
+                      Бүртгэлтэй админууд
+                    </span>
+
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center justify-between gap-2 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2">
+                        <div className="min-w-0">
+                          <span className="font-mono text-xs text-light-on-surface dark:text-dark-on-surface break-all block">
+                            {ROOT_ADMIN_UID}
+                          </span>
+                          <span className="font-body text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                            Үндсэн админ (хамгаалагдсан)
+                          </span>
+                        </div>
+                      </div>
+
+                      {adminGrants
+                        .filter((item) => item.uid !== ROOT_ADMIN_UID)
+                        .map((item) => (
+                          <div
+                            key={item.uid}
+                            className="flex items-center justify-between gap-2 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2"
+                          >
+                            <div className="min-w-0">
+                              <span className="font-mono text-xs text-light-on-surface dark:text-dark-on-surface break-all block">
+                                {item.uid}
+                              </span>
+                              {item.note && (
+                                <span className="font-body text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                                  {item.note}
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void handleRevokeAdmin(item.uid)}
+                              disabled={adminBusy}
+                              aria-label={`${item.uid} админ эрх хасах`}
+                              className="p-1.5 rounded-full text-red-600 dark:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-50 shrink-0"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                    </div>
+
+                    <form onSubmit={(e) => void handleGrantAdmin(e)} className="flex flex-col sm:flex-row gap-2 pt-1">
+                      <input
+                        type="text"
+                        value={newAdminUid}
+                        onChange={(e) => setNewAdminUid(e.target.value)}
+                        placeholder="Нэмэх Firebase UID"
+                        maxLength={128}
+                        className="flex-1 rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-xs text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant/60 dark:placeholder:text-dark-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+                      />
+                      <input
+                        type="text"
+                        value={newAdminNote}
+                        onChange={(e) => setNewAdminNote(e.target.value)}
+                        placeholder="Тайлбар (заавал биш)"
+                        maxLength={200}
+                        className="sm:w-44 rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-body text-xs text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant/60 dark:placeholder:text-dark-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+                      />
+                      <button
+                        type="submit"
+                        disabled={adminBusy || !newAdminUid.trim()}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary px-4 py-2 font-label text-xs font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 shrink-0"
+                      >
+                        <UserPlus className="w-3.5 h-3.5" />
+                        <span>Админ нэмэх</span>
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {accountNotice && (
+            <p
+              className={`font-body text-xs rounded-xl px-3.5 py-2.5 border ${
+                accountNotice.type === 'ok'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300'
+              }`}
+            >
+              {accountNotice.text}
+            </p>
+          )}
         </section>
       </main>
 

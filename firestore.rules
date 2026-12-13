@@ -18,6 +18,35 @@ service cloud.firestore {
       return resource.data;
     }
 
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() && (
+        request.auth.uid == 'HNiqeGbtO2XvjAR7mHhq7XZMbDi1'
+        || (
+          request.auth.token.email == 'orgiluuntengisdelgerdalai@gmail.com'
+          && request.auth.token.email_verified == true
+        )
+      );
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
     function isValidAqiLevel(level) {
       return level is string
         && level.size() > 0
@@ -77,6 +106,37 @@ service cloud.firestore {
         && data.at == request.time;
     }
 
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.displayName is string
+        && data.displayName.size() > 0
+        && data.displayName.size() <= 120
+        && data.email is string
+        && data.email.size() > 0
+        && data.email.size() <= 200
+        && data.role is string
+        && data.role in ['user', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAdminGrant(data, userId) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'note', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'grantedBy', 'note', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && isValidId(data.grantedBy)
+        && data.grantedBy == request.auth.uid
+        && data.note is string
+        && data.note.size() <= 200
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
     match /cache/{docId} {
       allow get: if isValidId(docId) && docId == 'latest';
       allow list: if false;
@@ -86,20 +146,78 @@ service cloud.firestore {
       allow update: if isValidId(docId)
         && isValidCacheLatest(incoming())
         && docId == 'latest'
-        && existing().updatedAt is timestamp
-        && request.time >= existing().updatedAt + duration.value(9, 'm')
-        && incoming().diff(existing()).affectedKeys().hasOnly(['stations', 'avgAqi', 'level', 'updatedAt']);
-      allow delete: if false;
+        && incoming().diff(existing()).affectedKeys().hasOnly(['stations', 'avgAqi', 'level', 'updatedAt'])
+        && (
+          isAdmin()
+          || (
+            existing().updatedAt is timestamp
+            && request.time >= existing().updatedAt + duration.value(9, 'm')
+          )
+        );
+      allow delete: if isValidId(docId) && docId == 'latest' && isAdmin();
     }
 
     match /readings/{readingId} {
       allow get: if isValidId(readingId);
       allow list: if request.query.limit != null
         && request.query.limit <= 144
-        && resource.data.at >= request.time - duration.value(25, 'h');
+        && (isAdmin() || resource.data.at >= request.time - duration.value(25, 'h'));
       allow create: if isValidId(readingId)
         && isValidReading(incoming());
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isValidId(readingId) && isAdmin();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin()
+        && request.query.limit != null
+        && request.query.limit <= 100
+        && resource.data.uid is string;
+      allow create: if isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && (
+          isAdmin()
+          || (
+            isVerifiedUser()
+            && isOwner(userId)
+            && incoming().email == request.auth.token.email
+            && incoming().role == 'user'
+          )
+        );
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'role', 'updatedAt'])
+          )
+          || (
+            isVerifiedUser()
+            && isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isAdmin();
+      allow list: if isAdmin()
+        && request.query.limit != null
+        && request.query.limit <= 50
+        && resource.data.uid is string;
+      allow create: if isValidId(userId)
+        && isAdmin()
+        && isValidAdminGrant(incoming(), userId);
+      allow update: if false;
+      allow delete: if isValidId(userId)
+        && isAdmin()
+        && userId != 'HNiqeGbtO2XvjAR7mHhq7XZMbDi1';
     }
   }
 }
