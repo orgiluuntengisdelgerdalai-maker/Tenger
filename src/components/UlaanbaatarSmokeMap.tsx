@@ -10,7 +10,7 @@ import {
   useMap,
 } from '@vis.gl/react-google-maps';
 import L from 'leaflet';
-import { Layers, Navigation, Satellite } from 'lucide-react';
+import { Navigation, Satellite } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { WaqiStation } from '../types/weather';
 import { getAqiTier } from '../utils/formatters';
@@ -121,96 +121,6 @@ function MapCameraSync({
   return null;
 }
 
-function SmokePlumeCirclesOverlay({
-  stations,
-  userLat,
-  userLng,
-  localAqi,
-  visible,
-}: {
-  stations: WaqiStation[];
-  userLat: number;
-  userLng: number;
-  localAqi: number;
-  visible: boolean;
-}) {
-  const map = useMap();
-  const circlesRef = useRef<google.maps.Circle[]>([]);
-
-  const stationKey = stations
-    .map((s) => `${s.uid}:${s.aqi}:${s.lat.toFixed(4)},${s.lon.toFixed(4)}`)
-    .join('|');
-
-  useEffect(() => {
-    for (const c of circlesRef.current) {
-      c.setMap(null);
-    }
-    circlesRef.current = [];
-
-    if (!map || !visible || typeof google === 'undefined' || !google.maps?.Circle) {
-      return;
-    }
-
-    const created: google.maps.Circle[] = [];
-
-    for (const st of stations) {
-      const palette = getAqiMarkerPalette(st.aqi);
-
-      created.push(
-        new google.maps.Circle({
-          map,
-          center: { lat: st.lat, lng: st.lon },
-          radius: 2600,
-          clickable: false,
-          strokeWeight: 0,
-          fillColor: palette.fillHex,
-          fillOpacity: 0.16,
-        })
-      );
-
-      created.push(
-        new google.maps.Circle({
-          map,
-          center: { lat: st.lat, lng: st.lon },
-          radius: 1200,
-          clickable: false,
-          strokeColor: palette.border,
-          strokeOpacity: 0.5,
-          strokeWeight: 1,
-          fillColor: palette.fillHex,
-          fillOpacity: 0.3,
-        })
-      );
-    }
-
-    const userPalette = getAqiMarkerPalette(localAqi);
-    created.push(
-      new google.maps.Circle({
-        map,
-        center: { lat: userLat, lng: userLng },
-        radius: 900,
-        clickable: false,
-        strokeColor: '#38BDF8',
-        strokeOpacity: 0.75,
-        strokeWeight: 1.5,
-        fillColor: userPalette.fillHex,
-        fillOpacity: 0.18,
-      })
-    );
-
-    circlesRef.current = created;
-
-    return () => {
-      for (const c of circlesRef.current) {
-        c.setMap(null);
-      }
-      circlesRef.current = [];
-    };
-  }, [map, visible, stationKey, stations, userLat, userLng, localAqi]);
-
-  return null;
-}
-
 function StationMarker({
   station,
   isSelected,
@@ -280,7 +190,6 @@ function SatelliteUbInteractiveMap({
   const onSelectStationRef = useRef(onSelectStation);
 
   const [baseStyle, setBaseStyle] = useState<BaseMapStyle>('hybrid');
-  const [showSmokeZones, setShowSmokeZones] = useState(true);
 
   useEffect(() => {
     onSelectCoordRef.current = onSelectCoordinate;
@@ -360,47 +269,12 @@ function SatelliteUbInteractiveMap({
     .map((s) => `${s.uid}:${s.aqi}:${s.lat.toFixed(4)},${s.lon.toFixed(4)}`)
     .join('|');
 
-  // Render smoke plume circles, WAQI station markers, and user pin
+  // Render WAQI station markers and user pin
   useEffect(() => {
     const overlay = overlayGroupRef.current;
     if (!overlay) return;
 
     overlay.clearLayers();
-
-    if (showSmokeZones) {
-      for (const st of stations) {
-        const palette = getAqiMarkerPalette(st.aqi);
-
-        L.circle([st.lat, st.lon], {
-          radius: 2600,
-          interactive: false,
-          stroke: false,
-          fillColor: palette.fillHex,
-          fillOpacity: 0.18,
-        }).addTo(overlay);
-
-        L.circle([st.lat, st.lon], {
-          radius: 1200,
-          interactive: false,
-          color: palette.border,
-          opacity: 0.55,
-          weight: 1,
-          fillColor: palette.fillHex,
-          fillOpacity: 0.3,
-        }).addTo(overlay);
-      }
-
-      const userPalette = getAqiMarkerPalette(localAqi);
-      L.circle([userLat, userLng], {
-        radius: 900,
-        interactive: false,
-        color: '#38BDF8',
-        opacity: 0.85,
-        weight: 1.5,
-        fillColor: userPalette.fillHex,
-        fillOpacity: 0.2,
-      }).addTo(overlay);
-    }
 
     // Station markers
     for (const st of stations) {
@@ -487,7 +361,6 @@ function SatelliteUbInteractiveMap({
     userPopupEl.append(uTitle, uMetric, uCoord);
     userMarker.bindPopup(userPopupEl);
   }, [
-    showSmokeZones,
     stationKey,
     stations,
     selectedStationUid,
@@ -506,22 +379,8 @@ function SatelliteUbInteractiveMap({
       >
         <div ref={containerRef} className="w-full h-full z-0" />
 
-        {/* Overlay Controls: Smoke Plume Toggle + Satellite Style Switcher */}
-        <div className="absolute top-3 left-3 right-3 z-[450] flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-          <button
-            type="button"
-            onClick={() => setShowSmokeZones((v) => !v)}
-            aria-pressed={showSmokeZones}
-            className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-label text-xs font-semibold shadow-md border backdrop-blur-md transition-colors ${
-              showSmokeZones
-                ? 'bg-slate-900/90 text-sky-300 border-sky-400/60'
-                : 'bg-slate-900/80 text-slate-300 border-slate-600'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Утааны бүс: {showSmokeZones ? 'Асаалттай' : 'Унтраалттай'}</span>
-          </button>
-
+        {/* Overlay Controls: Satellite Style Switcher */}
+        <div className="absolute top-3 left-3 right-3 z-[450] flex flex-wrap items-center justify-end gap-2 pointer-events-none">
           <div className="pointer-events-auto">
             <MapTypeSelector baseStyle={baseStyle} onChange={setBaseStyle} />
           </div>
@@ -570,7 +429,6 @@ function MapContent(props: UlaanbaatarSmokeMapProps) {
 
   const status = useApiLoadingStatus();
   const [userMarkerRef, userMarker] = useAdvancedMarkerRef();
-  const [showSmokeZones, setShowSmokeZones] = useState(true);
   const [baseStyle, setBaseStyle] = useState<BaseMapStyle>('hybrid');
   const [infoMode, setInfoMode] = useState<'user' | 'station' | null>(null);
   const [activeStation, setActiveStation] = useState<{
@@ -598,21 +456,7 @@ function MapContent(props: UlaanbaatarSmokeMapProps) {
           heightClassName ?? 'h-[360px] sm:h-[420px]'
         } rounded-xl overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant relative`}
       >
-        <div className="absolute top-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-          <button
-            type="button"
-            onClick={() => setShowSmokeZones((v) => !v)}
-            aria-pressed={showSmokeZones}
-            className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-label text-xs font-semibold shadow-md border backdrop-blur-md transition-colors ${
-              showSmokeZones
-                ? 'bg-slate-900/90 text-sky-300 border-sky-400/60'
-                : 'bg-slate-900/80 text-slate-300 border-slate-600'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Утааны бүс: {showSmokeZones ? 'Асаалттай' : 'Унтраалттай'}</span>
-          </button>
-
+        <div className="absolute top-3 left-3 right-3 z-10 flex flex-wrap items-center justify-end gap-2 pointer-events-none">
           <div className="pointer-events-auto">
             <MapTypeSelector baseStyle={baseStyle} onChange={setBaseStyle} />
           </div>
@@ -640,14 +484,6 @@ function MapContent(props: UlaanbaatarSmokeMapProps) {
         >
           <MapCameraSync lat={userLat} lng={userLng} panTrigger={panTrigger} />
 
-          <SmokePlumeCirclesOverlay
-            stations={stations}
-            userLat={userLat}
-            userLng={userLng}
-            localAqi={localAqi}
-            visible={showSmokeZones}
-          />
-
           <AdvancedMarker
             ref={userMarkerRef}
             position={{ lat: userLat, lng: userLng }}
@@ -656,7 +492,6 @@ function MapContent(props: UlaanbaatarSmokeMapProps) {
             title={locationLabel}
           >
             <div className="relative flex flex-col items-center">
-              <span className="absolute -inset-2 rounded-full bg-sky-400/35 animate-ping pointer-events-none" />
               <div className="relative flex items-center gap-1.5 rounded-full bg-sky-500 text-slate-950 border-2 border-white px-3 py-1 shadow-xl font-label text-xs font-bold">
                 <Navigation className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
                 <span className="tabular-nums">{localAqi} AQI</span>
@@ -679,7 +514,7 @@ function MapContent(props: UlaanbaatarSmokeMapProps) {
               <div className="text-slate-900 p-1 min-w-[160px]">
                 <div className="font-semibold text-sm">{locationLabel}</div>
                 <div className="text-xs text-slate-600 mt-0.5">
-                  Тооцоолсон утаа: <strong>{localAqi} AQI</strong> ({getAqiTier(localAqi).labelMn})
+                  Агаарын чанар: <strong>{localAqi} AQI</strong> ({getAqiTier(localAqi).labelMn})
                 </div>
                 <div className="text-[11px] text-slate-500 font-mono mt-1">
                   {userLat.toFixed(4)}°N, {userLng.toFixed(4)}°E

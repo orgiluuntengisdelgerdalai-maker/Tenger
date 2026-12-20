@@ -180,64 +180,6 @@ function MongoliaCameraSync({
   return null;
 }
 
-function MongoliaSmokeCircles({
-  locations,
-  layer,
-}: {
-  locations: CityWeatherData[];
-  layer: MapLayer;
-}) {
-  const map = useMap();
-  const circlesRef = useRef<google.maps.Circle[]>([]);
-
-  const key = locations
-    .map((c) => `${c.id}:${c.aqi}:${c.currentTempC}:${c.lat.toFixed(2)},${c.lon.toFixed(2)}`)
-    .join('|');
-
-  useEffect(() => {
-    for (const c of circlesRef.current) c.setMap(null);
-    circlesRef.current = [];
-
-    if (!map || layer !== 'aqi' || typeof google === 'undefined' || !google.maps?.Circle) {
-      return;
-    }
-
-    const created: google.maps.Circle[] = [];
-    for (const loc of locations) {
-      const fillHex =
-        loc.aqi <= 50
-          ? '#34D399'
-          : loc.aqi <= 100
-          ? '#FBBF24'
-          : loc.aqi <= 150
-          ? '#FB923C'
-          : '#FB7185';
-      const radiusM = loc.isSoum ? 18000 : 42000;
-      created.push(
-        new google.maps.Circle({
-          map,
-          center: { lat: loc.lat, lng: loc.lon },
-          radius: radiusM,
-          clickable: false,
-          strokeColor: fillHex,
-          strokeOpacity: 0.45,
-          strokeWeight: 1,
-          fillColor: fillHex,
-          fillOpacity: loc.aqi > 80 ? 0.3 : 0.18,
-        })
-      );
-    }
-
-    circlesRef.current = created;
-    return () => {
-      for (const c of circlesRef.current) c.setMap(null);
-      circlesRef.current = [];
-    };
-  }, [map, layer, key, locations]);
-
-  return null;
-}
-
 function LocationPinMarker({
   city,
   isSelected,
@@ -392,29 +334,6 @@ function SatelliteMongoliaMap({
 
     overlay.clearLayers();
 
-    if (layer === 'aqi') {
-      for (const loc of locations) {
-        const fillHex =
-          loc.aqi <= 50
-            ? '#34D399'
-            : loc.aqi <= 100
-            ? '#FBBF24'
-            : loc.aqi <= 150
-            ? '#FB923C'
-            : '#FB7185';
-        const radiusM = loc.isSoum ? 18000 : 42000;
-        L.circle([loc.lat, loc.lon], {
-          radius: radiusM,
-          interactive: false,
-          color: fillHex,
-          opacity: 0.5,
-          weight: 1,
-          fillColor: fillHex,
-          fillOpacity: loc.aqi > 80 ? 0.3 : 0.18,
-        }).addTo(overlay);
-      }
-    }
-
     for (const city of locations) {
       const isSelected = city.id === selectedCity.id;
       const palette = getMetricDisplay(city, layer, settings);
@@ -563,7 +482,6 @@ function MongoliaGoogleMapInner(props: MongoliaWideMapProps) {
         }}
       >
         <MongoliaCameraSync lat={selectedCity.lat} lon={selectedCity.lon} panTrigger={panTrigger} />
-        <MongoliaSmokeCircles locations={locations} layer={layer} />
 
         {locations.map((city) => (
           <LocationPinMarker

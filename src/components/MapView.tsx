@@ -9,6 +9,7 @@ import { fetchLocationsWeatherAndAir } from '../services/weatherApi';
 import type { AppSettings, CityWeatherData, MapLayer, SoumLocation } from '../types/weather';
 import { formatPressure, formatTemp, formatWind, getAqiTier, windDegToCompassMn } from '../utils/formatters';
 import { matchesMongolianQuery } from '../utils/searchMn';
+import { AqiExplainer } from './AqiExplainer';
 import { MongoliaWideMap } from './MongoliaWideMap';
 import { UbLocationSmokePanel } from './UbLocationSmokePanel';
 
@@ -251,6 +252,8 @@ export function MapView({
           </button>
         </div>
       </header>
+
+      <AqiExplainer compact />
 
       {/* Layer Switcher + Mongolia Soum Search Bar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">

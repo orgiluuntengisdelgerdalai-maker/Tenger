@@ -19,6 +19,7 @@ import type {
   WeatherEffectMode,
   WindUnit,
 } from '../types/weather';
+import { AdminProductsManager } from './AdminProductsManager';
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -30,6 +31,7 @@ interface SettingsViewProps {
   authReady: boolean;
   authUser: User | null;
   isAdmin: boolean;
+  onProductsChanged: () => void;
 }
 
 export function SettingsView({
@@ -42,6 +44,7 @@ export function SettingsView({
   authReady,
   authUser,
   isAdmin,
+  onProductsChanged,
 }: SettingsViewProps) {
   const [authBusy, setAuthBusy] = useState(false);
   const [adminBusy, setAdminBusy] = useState(false);
@@ -384,7 +387,7 @@ export function SettingsView({
               {
                 key: 'smokeAlert' as const,
                 title: 'Утаа (PM2.5) ихсэх мэдэгдэл',
-                desc: 'Хөндийн AQI 100-аас давахад зөвлөмж идэвхэжнэ',
+                desc: 'Агаарын чанарын индекс (AQI) 100-аас давахад (эмзэг түвшинд) зөвлөмж идэвхэжнэ',
               },
               {
                 key: 'morningDigest' as const,
@@ -457,7 +460,7 @@ export function SettingsView({
                   Firebase бүртгэлээр нэвтрэх
                 </p>
                 <p className="font-body text-xs sm:text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  Админ эрхээр өгөгдлийн сангийн кэш болон эрхийн жагсаалтыг удирдах боломжтой.
+                  Админ эрхээр санал болгох бараа (KN95 маск гэх мэт), кэш болон эрхийн жагсаалтыг удирдах боломжтой.
                 </p>
               </div>
               <button
@@ -497,7 +500,9 @@ export function SettingsView({
 
               {isAdmin && (
                 <div className="flex flex-col gap-4 rounded-[12px] bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <AdminProductsManager onProductsChanged={onProductsChanged} />
+
+                  <div className="border-t border-light-outline-variant dark:border-dark-outline-variant pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <p className="font-label text-sm font-semibold text-light-on-surface dark:text-dark-on-surface">
                         Өгөгдлийн сангийн кэш удирдлага

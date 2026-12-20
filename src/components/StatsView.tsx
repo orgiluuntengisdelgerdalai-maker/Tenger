@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { SEASONAL_CURVE, STATS_SERIES } from '../data/mongoliaData';
 import type { AppSettings, DistrictStation, StatsRange } from '../types/weather';
 import { formatTemp, getAqiTier } from '../utils/formatters';
+import { AqiExplainer } from './AqiExplainer';
 
 interface StatsViewProps {
   districts: DistrictStation[];
@@ -105,6 +106,8 @@ export function StatsView({ districts, settings, onOpenAqiTab }: StatsViewProps)
             ))}
           </div>
         </header>
+
+        <AqiExplainer compact />
 
         {/* Top 4 KPIs */}
         <section aria-label="Гол үзүүлэлтүүд" className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">

@@ -21,6 +21,7 @@ import {
 } from '../services/aiAdvisorApi';
 import type { AirApiResponse, AppSettings, CityWeatherData } from '../types/weather';
 import { formatTemp, formatWind, getAqiTier } from '../utils/formatters';
+import { AqiExplainer } from './AqiExplainer';
 
 interface AiAdvisorViewProps {
   cities: CityWeatherData[];
@@ -203,6 +204,8 @@ export function AiAdvisorView({
             )}
           </div>
         </header>
+
+        <AqiExplainer compact />
 
         {/* Quick Suggested Prompts */}
         <section

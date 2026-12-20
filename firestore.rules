@@ -137,6 +137,58 @@ service cloud.firestore {
         && data.createdAt == request.time;
     }
 
+    function isValidRecommendedProduct(data) {
+      return data.keys().hasAll([
+          'title',
+          'description',
+          'priceText',
+          'category',
+          'imageUrl',
+          'buyUrl',
+          'minAqi',
+          'active',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title',
+          'description',
+          'priceText',
+          'category',
+          'imageUrl',
+          'buyUrl',
+          'minAqi',
+          'active',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.title is string
+        && data.title.size() >= 2
+        && data.title.size() <= 100
+        && data.description is string
+        && data.description.size() <= 320
+        && data.priceText is string
+        && data.priceText.size() <= 60
+        && data.category is string
+        && data.category in ['mask', 'purifier', 'filter', 'other']
+        && data.imageUrl is string
+        && data.imageUrl.size() <= 500
+        && data.imageUrl.matches('^$|^https?://[^\\s]+$|^/assets/[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)*(\\.[a-zA-Z0-9]+)?$')
+        && data.buyUrl is string
+        && data.buyUrl.size() <= 500
+        && data.buyUrl.matches('^$|^https?://.*$')
+        && data.minAqi is int
+        && data.minAqi >= 0
+        && data.minAqi <= 500
+        && data.active is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
     match /cache/{docId} {
       allow get: if isValidId(docId) && docId == 'latest';
       allow list: if false;
@@ -172,8 +224,7 @@ service cloud.firestore {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin()
         && request.query.limit != null
-        && request.query.limit <= 100
-        && resource.data.uid is string;
+        && request.query.limit <= 100;
       allow create: if isValidId(userId)
         && isValidUserProfile(incoming(), userId)
         && incoming().createdAt == request.time
@@ -209,8 +260,7 @@ service cloud.firestore {
       allow get: if isValidId(userId) && isAdmin();
       allow list: if isAdmin()
         && request.query.limit != null
-        && request.query.limit <= 50
-        && resource.data.uid is string;
+        && request.query.limit <= 50;
       allow create: if isValidId(userId)
         && isAdmin()
         && isValidAdminGrant(incoming(), userId);
@@ -218,6 +268,35 @@ service cloud.firestore {
       allow delete: if isValidId(userId)
         && isAdmin()
         && userId != 'HNiqeGbtO2XvjAR7mHhq7XZMbDi1';
+    }
+
+    match /recommendedProducts/{productId} {
+      allow get: if isValidId(productId) && (resource.data.active == true || isAdmin());
+      allow list: if request.query.limit != null
+        && request.query.limit <= 30
+        && (isAdmin() || resource.data.active == true);
+      allow create: if isValidId(productId)
+        && isAdmin()
+        && isValidRecommendedProduct(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(productId)
+        && isAdmin()
+        && isValidRecommendedProduct(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'description',
+          'priceText',
+          'category',
+          'imageUrl',
+          'buyUrl',
+          'minAqi',
+          'active',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(productId) && isAdmin();
     }
   }
 }

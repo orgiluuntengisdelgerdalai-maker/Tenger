@@ -12,12 +12,18 @@ import type { LocationSmokeController } from '../hooks/useLocationSmoke';
 import type { AirFetchResult } from '../services/airApi';
 import type { AppSettings, CityWeatherData, WaqiStation } from '../types/weather';
 import { formatWind, getAqiTier, windDegToCompassMn } from '../utils/formatters';
+import type { RecommendedProduct } from '../firebase';
+import { AqiExplainer } from './AqiExplainer';
+import { RecommendedProductsSection } from './RecommendedProductsSection';
 import { UbLocationSmokePanel } from './UbLocationSmokePanel';
 
 interface AirQualityViewProps {
   ubCity: CityWeatherData;
   airResult: AirFetchResult | null;
   locationSmoke: LocationSmokeController;
+  recommendedProducts: RecommendedProduct[];
+  isAdmin?: boolean;
+  onManageProducts?: () => void;
   settings: AppSettings;
   isLoading: boolean;
   updatedAtMn: string;
@@ -43,6 +49,9 @@ export function AirQualityView({
   ubCity,
   airResult,
   locationSmoke,
+  recommendedProducts,
+  isAdmin = false,
+  onManageProducts,
   settings,
   isLoading,
   updatedAtMn,
@@ -131,6 +140,9 @@ export function AirQualityView({
           </div>
         </header>
 
+        {/* AQI Plain-Language Explainer */}
+        <AqiExplainer />
+
         {/* Env Notice if backend secrets not yet configured */}
         {airResult?.source === 'fallback' && airResult.noticeMn && (
           <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-light-on-surface dark:text-dark-on-surface">
@@ -211,6 +223,14 @@ export function AirQualityView({
             </div>
           </div>
         </section>
+
+        {/* Admin Recommended Air Pollution Products */}
+        <RecommendedProductsSection
+          products={recommendedProducts}
+          currentAqi={avgAqi}
+          isAdmin={isAdmin}
+          onManageProducts={onManageProducts}
+        />
 
         {/* Cleanest 3 & Dirtiest 3 Stations */}
         {(cleanest3.length > 0 || dirtiest3.length > 0) && (

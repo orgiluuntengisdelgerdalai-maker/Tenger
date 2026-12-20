@@ -120,6 +120,83 @@
         }
       },
       "required": ["uid", "grantedBy", "note", "createdAt"]
+    },
+    "RecommendedProduct": {
+      "title": "RecommendedProduct",
+      "description": "Air pollution protection product recommended by administrators (e.g., KN95 masks, air purifiers, filters).",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Short Mongolian product title.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "description": "Short benefit or usage explanation shown to users.",
+          "maxLength": 320
+        },
+        "priceText": {
+          "type": "string",
+          "description": "Optional formatted price label (e.g., 4,500 ₮).",
+          "maxLength": 60
+        },
+        "category": {
+          "type": "string",
+          "description": "Product category for icon and badge display.",
+          "enum": ["mask", "purifier", "filter", "other"]
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "Safe https:// URL or /assets/ local path for the product image.",
+          "maxLength": 500,
+          "pattern": "^$|^https?://[^\\s]+$|^/assets/[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)*(\\.[a-zA-Z0-9]+)?$"
+        },
+        "buyUrl": {
+          "type": "string",
+          "description": "Optional external http/https purchase or contact URL.",
+          "maxLength": 500,
+          "pattern": "^$|^https?://.*$"
+        },
+        "minAqi": {
+          "type": "number",
+          "description": "AQI threshold (0-500) at which this product is highlighted as urgently recommended."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the product is visible to regular users."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "UID of the administrator who created the product.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the product was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the product was last updated."
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "priceText",
+        "category",
+        "imageUrl",
+        "buyUrl",
+        "minAqi",
+        "active",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -138,6 +215,10 @@
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminGrant" },
       "description": "Firestore administrator allowlist keyed by Firebase Auth UID."
+    },
+    "/recommendedProducts/{productId}": {
+      "schema": { "$ref": "#/entities/RecommendedProduct" },
+      "description": "Admin-managed air pollution protection products visible to users when active."
     }
   }
 }

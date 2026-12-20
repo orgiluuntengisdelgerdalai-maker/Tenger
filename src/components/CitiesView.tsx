@@ -16,6 +16,7 @@ import type {
 } from '../types/weather';
 import { formatTemp, formatWind, getAqiTier, windDegToCompassMn } from '../utils/formatters';
 import { matchesMongolianQuery } from '../utils/searchMn';
+import { AqiExplainer } from './AqiExplainer';
 import { WeatherIcon } from './WeatherIcon';
 
 interface CitiesViewProps {
@@ -258,6 +259,8 @@ export function CitiesView({
             </div>
           )}
         </div>
+
+        <AqiExplainer compact />
 
         {/* 21 Aimags + UB Horizontal Selector Strip */}
         {!trimmedQuery && (

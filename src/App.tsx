@@ -14,7 +14,12 @@ import {
   buildFallbackCityFromSoum,
   INITIAL_MONGOLIA_CITIES,
 } from './data/mongoliaData';
-import { auth, resolveUserAdminAndSyncProfile } from './firebase';
+import {
+  auth,
+  listActiveRecommendedProducts,
+  resolveUserAdminAndSyncProfile,
+  type RecommendedProduct,
+} from './firebase';
 import { useLocationSmoke } from './hooks/useLocationSmoke';
 import { fetchAirFromBackend, type AirFetchResult } from './services/airApi';
 import { fetchLocationsWeatherAndAir, fetchMongoliaLiveWeather } from './services/weatherApi';
@@ -86,6 +91,7 @@ export function App() {
   const [authReady, setAuthReady] = useState<boolean>(false);
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
+  const [recommendedProducts, setRecommendedProducts] = useState<RecommendedProduct[]>([]);
 
   const locationSmoke = useLocationSmoke(airResult?.data.stations ?? []);
 
@@ -175,9 +181,15 @@ export function App() {
     setIsLoading(false);
   }, []);
 
+  const loadRecommendedProducts = useCallback(async () => {
+    const items = await listActiveRecommendedProducts();
+    setRecommendedProducts(items);
+  }, []);
+
   useEffect(() => {
     void loadWeather(false);
-  }, [loadWeather]);
+    void loadRecommendedProducts();
+  }, [loadWeather, loadRecommendedProducts]);
 
   const handleUpdateSettings = useCallback((patch: Partial<AppSettings>) => {
     setSettings((prev) => ({ ...prev, ...patch }));
@@ -313,6 +325,16 @@ export function App() {
             ubCity={ubCity}
             airResult={airResult}
             locationSmoke={locationSmoke}
+            recommendedProducts={recommendedProducts}
+            isAdmin={isAdmin}
+            onManageProducts={() => {
+              setActiveTab('settings');
+              window.setTimeout(() => {
+                document
+                  .getElementById('admin-products-section')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }, 120);
+            }}
             settings={settings}
             isLoading={isLoading}
             updatedAtMn={updatedAtMn}
@@ -351,6 +373,7 @@ export function App() {
             authReady={authReady}
             authUser={authUser}
             isAdmin={isAdmin}
+            onProductsChanged={() => void loadRecommendedProducts()}
           />
         )}
       </NavigationShell>

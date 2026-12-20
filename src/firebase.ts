@@ -19,6 +19,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
@@ -271,6 +272,167 @@ export async function clearAirCacheSnapshot(): Promise<void> {
   const path = 'cache/latest';
   try {
     await deleteDoc(doc(db, 'cache', 'latest'));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export type ProductCategory = 'mask' | 'purifier' | 'filter' | 'other';
+
+export interface RecommendedProduct {
+  id: string;
+  title: string;
+  description: string;
+  priceText: string;
+  category: ProductCategory;
+  imageUrl: string;
+  buyUrl: string;
+  minAqi: number;
+  active: boolean;
+  createdBy: string;
+}
+
+export interface RecommendedProductInput {
+  title: string;
+  description: string;
+  priceText: string;
+  category: ProductCategory;
+  imageUrl: string;
+  buyUrl: string;
+  minAqi: number;
+  active: boolean;
+}
+
+export const PRODUCT_IMAGE_URL_REGEX =
+  /^$|^https?:\/\/[^\s]+$|^\/assets\/[a-zA-Z0-9_-]+(\/[a-zA-Z0-9_-]+)*(\.[a-zA-Z0-9]+)?$/;
+export const PRODUCT_BUY_URL_REGEX = /^$|^https?:\/\/.*$/;
+export const DEFAULT_KN95_MASK_ASSET = '/assets/aistudio/image_ebd1614a.png';
+
+const PRODUCT_CATEGORIES: ProductCategory[] = ['mask', 'purifier', 'filter', 'other'];
+
+function sanitizeProductInput(input: RecommendedProductInput): RecommendedProductInput {
+  const title = input.title.trim().slice(0, 100);
+  if (title.length < 2) {
+    throw new Error('Барааны нэр дор хаяж 2 тэмдэгт байх ёстой.');
+  }
+  const description = input.description.trim().slice(0, 320);
+  const priceText = input.priceText.trim().slice(0, 60);
+  const category: ProductCategory = PRODUCT_CATEGORIES.includes(input.category)
+    ? input.category
+    : 'other';
+
+  const imageUrl = input.imageUrl.trim().slice(0, 500);
+  if (!PRODUCT_IMAGE_URL_REGEX.test(imageUrl)) {
+    throw new Error('Зургийн холбоос https:// эсвэл /assets/... форматтай байх ёстой.');
+  }
+
+  const buyUrl = input.buyUrl.trim().slice(0, 500);
+  if (!PRODUCT_BUY_URL_REGEX.test(buyUrl)) {
+    throw new Error('Худалдаж авах холбоос https:// эсвэл http:// эхлэлтэй байх ёстой.');
+  }
+
+  const minAqiRaw = Math.round(Number(input.minAqi));
+  const minAqi = Number.isFinite(minAqiRaw) ? Math.min(500, Math.max(0, minAqiRaw)) : 0;
+
+  return {
+    title,
+    description,
+    priceText,
+    category,
+    imageUrl,
+    buyUrl,
+    minAqi,
+    active: Boolean(input.active),
+  };
+}
+
+function mapProductDoc(id: string, data: Record<string, unknown>): RecommendedProduct {
+  const rawCategory = String(data.category || 'other') as ProductCategory;
+  return {
+    id,
+    title: typeof data.title === 'string' ? data.title : '',
+    description: typeof data.description === 'string' ? data.description : '',
+    priceText: typeof data.priceText === 'string' ? data.priceText : '',
+    category: PRODUCT_CATEGORIES.includes(rawCategory) ? rawCategory : 'other',
+    imageUrl: typeof data.imageUrl === 'string' ? data.imageUrl : '',
+    buyUrl: typeof data.buyUrl === 'string' ? data.buyUrl : '',
+    minAqi: typeof data.minAqi === 'number' ? data.minAqi : 0,
+    active: Boolean(data.active),
+    createdBy: typeof data.createdBy === 'string' ? data.createdBy : '',
+  };
+}
+
+export async function listActiveRecommendedProducts(): Promise<RecommendedProduct[]> {
+  const path = 'recommendedProducts';
+  try {
+    const q = query(collection(db, path), where('active', '==', true), limit(20));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => mapProductDoc(d.id, d.data() as Record<string, unknown>));
+  } catch (error) {
+    console.warn('Could not load recommendedProducts:', error);
+    return [];
+  }
+}
+
+export async function listAllRecommendedProductsForAdmin(): Promise<RecommendedProduct[]> {
+  if (!auth.currentUser) return [];
+  const path = 'recommendedProducts';
+  try {
+    const q = query(collection(db, path), limit(30));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => mapProductDoc(d.id, d.data() as Record<string, unknown>));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function createRecommendedProduct(input: RecommendedProductInput): Promise<string> {
+  const actor = auth.currentUser;
+  if (!actor) {
+    throw new Error('Бараа нэмэхийн тулд эхлээд админ эрхээр нэвтэрнэ үү.');
+  }
+  const clean = sanitizeProductInput(input);
+  const id = `prod_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const path = `recommendedProducts/${id}`;
+  try {
+    await setDoc(doc(db, 'recommendedProducts', id), {
+      ...clean,
+      createdBy: actor.uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateRecommendedProduct(
+  id: string,
+  input: RecommendedProductInput
+): Promise<void> {
+  if (!isValidFirestoreId(id)) {
+    throw new Error('Барааны ID буруу байна.');
+  }
+  const clean = sanitizeProductInput(input);
+  const path = `recommendedProducts/${id}`;
+  try {
+    await updateDoc(doc(db, 'recommendedProducts', id), {
+      ...clean,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteRecommendedProduct(id: string): Promise<void> {
+  if (!isValidFirestoreId(id)) {
+    throw new Error('Барааны ID буруу байна.');
+  }
+  const path = `recommendedProducts/${id}`;
+  try {
+    await deleteDoc(doc(db, 'recommendedProducts', id));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
