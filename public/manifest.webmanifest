@@ -1,0 +1,17 @@
+{
+  "name": "Агаарын бохирдлын мэдэгдэл",
+  "short_name": "Агаар",
+  "lang": "mn",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#090E17",
+  "background_color": "#090E17",
+  "icons": [
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import { BarChart3, BotMessageSquare, Building2, CloudSun, Map as MapIcon, Moon, SlidersHorizontal, Sun, Wind } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { AppTab, TempUnit } from '../types/weather';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface NavigationShellProps {
   activeTab: AppTab;
@@ -43,7 +44,7 @@ export function NavigationShell({
           <button
             type="button"
             onClick={() => onSelectTab('weather')}
-            className="flex items-center gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-dark-primary rounded-lg"
+            className="flex items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-dark-primary rounded-lg min-w-0"
           >
             <div className="w-9 h-9 rounded-[10px] bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center text-light-primary dark:text-dark-primary shrink-0">
               <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -63,17 +64,18 @@ export function NavigationShell({
                 <circle cx="15.5" cy="7.5" r="3" fill="#FFB95F" />
               </svg>
             </div>
-            <div className="flex flex-col">
-              <span className="font-headline text-sm font-semibold text-light-on-surface dark:text-dark-on-surface whitespace-nowrap">
+            <div className="flex flex-col min-w-0">
+              <span className="font-headline text-sm font-semibold text-light-on-surface dark:text-dark-on-surface whitespace-nowrap truncate">
                 Тэнгэр
               </span>
-              <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums whitespace-nowrap">
-                {ubTimeStr} УБ · {ubDateStr}
+              <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums whitespace-nowrap truncate">
+                {ubTimeStr} УБ<span className="hidden sm:inline"> · {ubDateStr}</span>
               </span>
             </div>
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <PWAInstallButton />
             <button
               type="button"
               onClick={onToggleTheme}
@@ -178,6 +180,7 @@ export function NavigationShell({
           </div>
 
           <div className="flex flex-col items-center gap-2.5">
+            <PWAInstallButton compact />
             <button
               type="button"
               onClick={onToggleTheme}
