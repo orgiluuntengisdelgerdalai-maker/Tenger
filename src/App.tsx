@@ -7,6 +7,7 @@ import { MapView } from './components/MapView';
 import { NavigationShell } from './components/NavigationShell';
 import { SettingsView } from './components/SettingsView';
 import { StatsView } from './components/StatsView';
+import { WeatherPrecipitationOverlay } from './components/WeatherPrecipitationOverlay';
 import { WeatherView } from './components/WeatherView';
 import {
   BASE_UB_DISTRICTS,
@@ -35,6 +36,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   windUnit: 'kmh',
   pressureUnit: 'hpa',
   theme: 'dark',
+  weatherEffect: 'auto',
   extremeColdAlert: true,
   smokeAlert: true,
   morningDigest: false,
@@ -218,8 +220,21 @@ export function App() {
     setActiveTab('aqi');
   }, []);
 
+  const activeWeatherEffect =
+    settings.weatherEffect === 'off'
+      ? null
+      : settings.weatherEffect === 'auto'
+        ? selectedCity.condition
+        : settings.weatherEffect;
+
   return (
     <>
+      <WeatherPrecipitationOverlay
+        mode={activeWeatherEffect}
+        theme={settings.theme}
+        windKmh={selectedCity.windKmh}
+      />
+
       {gmpQuotaExceeded && (
         <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
           <span>

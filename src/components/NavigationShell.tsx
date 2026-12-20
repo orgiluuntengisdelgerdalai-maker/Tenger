@@ -66,7 +66,7 @@ export function NavigationShell({
             </div>
             <div className="flex flex-col min-w-0">
               <span className="font-headline text-sm font-semibold text-light-on-surface dark:text-dark-on-surface whitespace-nowrap truncate">
-                Тэнгэр
+                Weterar Цаг агаар
               </span>
               <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums whitespace-nowrap truncate">
                 {ubTimeStr} УБ<span className="hidden sm:inline"> · {ubDateStr}</span>
@@ -128,7 +128,8 @@ export function NavigationShell({
               type="button"
               onClick={() => onSelectTab('weather')}
               className="flex flex-col items-center gap-1.5 group focus-visible:outline-2 focus-visible:outline-dark-primary rounded-xl p-1"
-              aria-label="Тэнгэр — Нүүр"
+              aria-label="Weterar Цаг агаар — Нүүр"
+              title="Weterar Цаг агаар"
             >
               <div className="w-11 h-11 rounded-[10px] bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center text-light-primary dark:text-dark-primary transition-colors group-hover:border-light-primary dark:group-hover:border-dark-primary">
                 <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -148,8 +149,8 @@ export function NavigationShell({
                   <circle cx="15.5" cy="7.5" r="3" fill="#FFB95F" />
                 </svg>
               </div>
-              <span className="font-label text-[11px] font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
-                Тэнгэр
+              <span className="font-label text-[10px] font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap truncate max-w-full">
+                Weterar
               </span>
             </button>
 

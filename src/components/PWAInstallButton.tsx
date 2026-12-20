@@ -142,7 +142,7 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
                 <div className="flex items-center gap-3">
                   <img
                     src="/icon-512.png"
-                    alt="Агаар"
+                    alt="Weterar Цаг агаар"
                     className="w-11 h-11 rounded-xl border border-light-outline-variant dark:border-dark-outline-variant shrink-0"
                   />
                   <div>

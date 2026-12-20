@@ -5,7 +5,17 @@ export type WindUnit = 'kmh' | 'ms' | 'mph';
 export type PressureUnit = 'hpa' | 'mmhg';
 export type MapLayer = 'temp' | 'wind' | 'aqi' | 'snow';
 export type StatsRange = '7d' | '30d' | 'winter';
-export type WeatherConditionType = 'clear' | 'partly-cloudy' | 'cloudy' | 'snow' | 'windy' | 'night';
+export type WeatherConditionType =
+  | 'clear'
+  | 'partly-cloudy'
+  | 'cloudy'
+  | 'fog'
+  | 'rain'
+  | 'storm'
+  | 'snow'
+  | 'windy'
+  | 'night';
+export type WeatherEffectMode = 'auto' | WeatherConditionType | 'off';
 
 export interface HourlySlot {
   time: string;
@@ -138,6 +148,7 @@ export interface AppSettings {
   windUnit: WindUnit;
   pressureUnit: PressureUnit;
   theme: 'dark' | 'light';
+  weatherEffect: WeatherEffectMode;
   extremeColdAlert: boolean;
   smokeAlert: boolean;
   morningDigest: boolean;

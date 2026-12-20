@@ -128,13 +128,22 @@ export function wmoToMongolian(
     return { condition: 'cloudy', label: 'Үүлэрхэг' };
   }
   if (code === 45 || code === 48) {
-    return { condition: 'cloudy', label: 'Жиндүү манан' };
+    return { condition: 'fog', label: 'Жиндүү манан' };
   }
   if ((code >= 71 && code <= 77) || code === 85 || code === 86) {
     return { condition: 'snow', label: 'Цас орно' };
   }
-  if (code >= 51 && code <= 67) {
-    return { condition: 'cloudy', label: 'Хур тунадастай' };
+  if (code >= 51 && code <= 57) {
+    return { condition: 'rain', label: 'Шиврээ бороо' };
+  }
+  if ((code >= 61 && code <= 65) || (code >= 80 && code <= 82)) {
+    return { condition: 'rain', label: 'Бороо орно' };
+  }
+  if (code === 66 || code === 67) {
+    return { condition: 'rain', label: 'Мөстэй бороо' };
+  }
+  if (code >= 95 && code <= 99) {
+    return { condition: 'storm', label: 'Аадар бороо, аянга' };
   }
   if (windKmh >= 24) {
     return { condition: 'windy', label: 'Ширүүн салхитай' };

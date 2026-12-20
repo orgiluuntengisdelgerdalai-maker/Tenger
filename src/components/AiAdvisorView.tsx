@@ -256,7 +256,7 @@ export function AiAdvisorView({
                     className={`flex flex-col gap-1 ${isUser ? 'items-end' : 'items-start'}`}
                   >
                     <div className="flex items-center gap-2 text-[11px] font-mono text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      <span>{isUser ? 'Та' : 'Тэнгэр AI Зөвлөгч'}</span>
+                      <span>{isUser ? 'Та' : 'Weterar Цаг агаар AI Зөвлөгч'}</span>
                       <span aria-hidden="true">·</span>
                       <span>{msg.createdAt}</span>
                     </div>

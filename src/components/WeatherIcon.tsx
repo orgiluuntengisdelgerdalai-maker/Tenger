@@ -1,4 +1,4 @@
-import { Cloud, CloudSnow, CloudSun, Moon, Sun, Wind } from 'lucide-react';
+import { Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Moon, Sun, Wind } from 'lucide-react';
 import type { WeatherConditionType } from '../types/weather';
 
 interface WeatherIconProps {
@@ -14,6 +14,12 @@ export function WeatherIcon({ condition, className = 'w-5 h-5' }: WeatherIconPro
       return <CloudSun className={`${className} text-light-primary dark:text-dark-primary`} aria-hidden="true" />;
     case 'cloudy':
       return <Cloud className={`${className} text-light-on-surface-variant dark:text-dark-on-surface-variant`} aria-hidden="true" />;
+    case 'fog':
+      return <CloudFog className={`${className} text-light-on-surface-variant dark:text-dark-on-surface-variant`} aria-hidden="true" />;
+    case 'rain':
+      return <CloudRain className={`${className} text-sky-500 dark:text-dark-primary`} aria-hidden="true" />;
+    case 'storm':
+      return <CloudLightning className={`${className} text-amber-500 dark:text-dark-secondary`} aria-hidden="true" />;
     case 'snow':
       return <CloudSnow className={`${className} text-light-primary dark:text-dark-primary`} aria-hidden="true" />;
     case 'windy':
@@ -32,6 +38,76 @@ export function WinterSunEmblem({
   condition: WeatherConditionType;
   className?: string;
 }) {
+  if (condition === 'storm') {
+    return (
+      <svg viewBox="0 0 120 120" className={className} fill="none" aria-label="Аадар аянгатай">
+        <defs>
+          <radialGradient id="stormGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#FBBF24" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <circle cx="60" cy="60" r="54" fill="url(#stormGlow)" />
+        <path
+          d="M35 64H82C89 64 94 58 94 51C94 45 89 40 83 39C80 29 71 22 60 22C48 22 38 31 37 43C30 44 25 50 25 56C25 61 29 64 35 64Z"
+          fill="#64748B"
+          fillOpacity="0.32"
+          stroke="#93C5FD"
+          strokeWidth="2.2"
+        />
+        <path
+          d="M64 62L52 82H62L56 100L74 75H63L69 62H64Z"
+          fill="#FBBF24"
+        />
+        <line x1="42" y1="74" x2="37" y2="86" stroke="#38BDF8" strokeWidth="2.2" strokeLinecap="round" />
+        <line x1="80" y1="74" x2="75" y2="86" stroke="#38BDF8" strokeWidth="2.2" strokeLinecap="round" />
+      </svg>
+    );
+  }
+
+  if (condition === 'fog') {
+    return (
+      <svg viewBox="0 0 120 120" className={className} fill="none" aria-label="Манантай">
+        <path
+          d="M36 62H82C89 62 94 56 94 49C94 43 89 38 83 37C80 27 71 20 60 20C48 20 38 29 37 41C30 42 25 48 25 54C25 59 29 62 36 62Z"
+          fill="#94A3B8"
+          fillOpacity="0.22"
+          stroke="#94A3B8"
+          strokeWidth="2.2"
+        />
+        <line x1="28" y1="74" x2="90" y2="74" stroke="#94A3B8" strokeWidth="3" strokeLinecap="round" opacity="0.7" />
+        <line x1="36" y1="84" x2="84" y2="84" stroke="#94A3B8" strokeWidth="3" strokeLinecap="round" opacity="0.5" />
+        <line x1="30" y1="94" x2="78" y2="94" stroke="#94A3B8" strokeWidth="3" strokeLinecap="round" opacity="0.35" />
+      </svg>
+    );
+  }
+
+  if (condition === 'rain') {
+    return (
+      <svg viewBox="0 0 120 120" className={className} fill="none" aria-label="Бороо орж буй тэмдэг">
+        <defs>
+          <radialGradient id="rainGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.32" />
+            <stop offset="100%" stopColor="#0284C7" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <circle cx="60" cy="60" r="54" fill="url(#rainGlow)" />
+        <path
+          d="M36 66H82C89 66 94 60 94 53C94 47 89 42 83 41C80 31 71 24 60 24C48 24 38 33 37 45C30 46 25 52 25 58C25 63 30 66 36 66Z"
+          fill="#38BDF8"
+          fillOpacity="0.22"
+          stroke="#7DD3FC"
+          strokeWidth="2.2"
+        />
+        <g stroke="#38BDF8" strokeWidth="2.6" strokeLinecap="round">
+          <line x1="46" y1="74" x2="41" y2="86" />
+          <line x1="62" y1="76" x2="57" y2="92" />
+          <line x1="78" y1="74" x2="73" y2="86" />
+        </g>
+      </svg>
+    );
+  }
+
   if (condition === 'snow') {
     return (
       <svg viewBox="0 0 120 120" className={className} fill="none" aria-label="Цас орж буй тэмдэг">

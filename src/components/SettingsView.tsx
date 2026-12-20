@@ -12,7 +12,13 @@ import {
   signOutUser,
   type AdminGrantItem,
 } from '../firebase';
-import type { AppSettings, PressureUnit, TempUnit, WindUnit } from '../types/weather';
+import type {
+  AppSettings,
+  PressureUnit,
+  TempUnit,
+  WeatherEffectMode,
+  WindUnit,
+} from '../types/weather';
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -314,6 +320,48 @@ export function SettingsView({
                 ))}
               </div>
             </div>
+
+            {/* Weather Screen Effects */}
+            <div className="py-4 flex flex-col gap-3">
+              <div>
+                <span className="font-label text-sm font-semibold text-light-on-surface dark:text-dark-on-surface block">
+                  Цаг агаарын дэлгэцийн эффект
+                </span>
+                <span className="font-body text-xs sm:text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Бүх төрлийн цаг агаарын нөхцөлд тохирсон хөдөлгөөнт орчин харуулна
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-2xl p-1.5">
+                {(
+                  [
+                    { id: 'auto', label: 'Авто' },
+                    { id: 'clear', label: 'Нартай' },
+                    { id: 'partly-cloudy', label: 'Бага үүл' },
+                    { id: 'cloudy', label: 'Үүлэрхэг' },
+                    { id: 'fog', label: 'Манан' },
+                    { id: 'rain', label: 'Бороо' },
+                    { id: 'storm', label: 'Аянга' },
+                    { id: 'snow', label: 'Цас' },
+                    { id: 'windy', label: 'Салхи' },
+                    { id: 'night', label: 'Шөнө' },
+                    { id: 'off', label: 'Хаах' },
+                  ] as { id: WeatherEffectMode; label: string }[]
+                ).map((ef) => (
+                  <button
+                    key={ef.id}
+                    type="button"
+                    onClick={() => onUpdateSettings({ weatherEffect: ef.id })}
+                    className={`rounded-full px-3 py-1 font-label text-xs font-semibold whitespace-nowrap transition-colors ${
+                      settings.weatherEffect === ef.id
+                        ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary'
+                        : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
+                    }`}
+                  >
+                    {ef.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </section>
 
@@ -600,7 +648,7 @@ export function SettingsView({
 
         <div className="rounded-[12px] bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-4 flex flex-col gap-1.5">
           <span className="font-label text-xs font-semibold text-light-on-surface dark:text-dark-on-surface">
-            Тэнгэр аппын тухай
+            Weterar Цаг агаар аппын тухай
           </span>
           <p className="font-body text-sm leading-relaxed text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Улаанбаатар хот болон Монгол орны хот, аймгуудын цаг агаар, PM2.5 утааны төлөвийг хянах зориулалттай.
