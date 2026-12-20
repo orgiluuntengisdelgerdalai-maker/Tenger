@@ -78,7 +78,9 @@ export function estimateLocalSmoke(
   lng: number,
   stations: WaqiStation[],
   googleAqi?: number | null,
-  googlePm25?: number | null
+  googlePm25?: number | null,
+  openMeteoAqi?: number | null,
+  openMeteoPm25?: number | null
 ): LocalSmokeEstimate {
   const distanceFromUbKm = haversineKm(lat, lng, UB_CENTER.lat, UB_CENTER.lng);
   const insideUb = isWithinUlaanbaatar(lat, lng);
@@ -92,6 +94,8 @@ export function estimateLocalSmoke(
 
   const nearestStation = sorted[0] ?? null;
   const nearbyStations = sorted.slice(0, 3);
+  const hasRealWaqiNearby =
+    nearestStation !== null && nearestStation.uid < 9000 && nearestStation.distanceKm <= 0.8;
 
   let idwAqi = 0;
   if (sorted.length > 0) {
@@ -107,23 +111,36 @@ export function estimateLocalSmoke(
   }
 
   let estimatedAqi = idwAqi;
-  let methodLabelMn = `Ойрын ${Math.min(5, sorted.length)} станцын зайн жигнэлт (IDW)`;
+  let approxPm25 = aqiToApproxPm25(idwAqi);
+  let methodLabelMn = `Ойрын ${Math.min(5, sorted.length)} станцын зайн жигнэлт (IDW — түр нөөц)`;
 
-  if (typeof googleAqi === 'number' && Number.isFinite(googleAqi) && googleAqi > 0) {
-    if (sorted.length > 0 && insideUb) {
-      estimatedAqi = Math.round(idwAqi * 0.7 + googleAqi * 0.3);
-      methodLabelMn = 'WAQI станцууд + Google Air Quality хосолсон тооцоо';
-    } else {
-      estimatedAqi = Math.round(googleAqi);
-      methodLabelMn = 'Google Air Quality шууд хэмжилт';
-    }
+  if (hasRealWaqiNearby && nearestStation) {
+    estimatedAqi = Math.round(nearestStation.aqi);
+    approxPm25 = aqiToApproxPm25(estimatedAqi);
+    methodLabelMn = `${nearestStation.name} бодит станцын шууд хэмжилт (${formatDistanceMn(
+      nearestStation.distanceKm
+    )})`;
+  } else if (typeof googleAqi === 'number' && Number.isFinite(googleAqi) && googleAqi > 0) {
+    estimatedAqi = Math.round(googleAqi);
+    approxPm25 =
+      typeof googlePm25 === 'number' && Number.isFinite(googlePm25)
+        ? googlePm25
+        : aqiToApproxPm25(estimatedAqi);
+    methodLabelMn = 'Google Air Quality яг энэ цэгийн шууд хэмжилт';
+  } else if (
+    typeof openMeteoAqi === 'number' &&
+    Number.isFinite(openMeteoAqi) &&
+    openMeteoAqi > 0
+  ) {
+    estimatedAqi = Math.round(openMeteoAqi);
+    approxPm25 =
+      typeof openMeteoPm25 === 'number' && Number.isFinite(openMeteoPm25)
+        ? openMeteoPm25
+        : aqiToApproxPm25(estimatedAqi);
+    methodLabelMn = 'Open-Meteo яг энэ цэгийн шууд өгөгдөл (хиймэл үржүүлэгчгүй)';
   }
 
   const tier = getAqiTier(estimatedAqi);
-  const approxPm25 =
-    typeof googlePm25 === 'number' && Number.isFinite(googlePm25) && !insideUb
-      ? googlePm25
-      : aqiToApproxPm25(estimatedAqi);
 
   return {
     estimatedAqi,

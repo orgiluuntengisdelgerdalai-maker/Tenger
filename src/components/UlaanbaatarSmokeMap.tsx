@@ -476,7 +476,7 @@ function SatelliteUbInteractiveMap({
     const uMetric = document.createElement('div');
     uMetric.style.fontSize = '12px';
     uMetric.style.marginTop = '3px';
-    uMetric.textContent = `Тооцоолсон утаа: ${localAqi} AQI (${getAqiTier(localAqi).labelMn})`;
+    uMetric.textContent = `Агаарын чанар: ${localAqi} AQI (${getAqiTier(localAqi).labelMn})`;
 
     const uCoord = document.createElement('div');
     uCoord.style.fontSize = '11px';

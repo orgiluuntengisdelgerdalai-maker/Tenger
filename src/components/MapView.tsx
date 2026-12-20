@@ -1,8 +1,10 @@
 import { Gauge, Loader2, Map as MapIcon, Search, Wind } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { getSoumsByAimag, MONGOLIA_AIMAGS, MONGOLIA_SOUMS } from '../data/mongoliaAimagsSoums';
+import { buildFallbackCityFromSoum } from '../data/mongoliaData';
 import type { LocationSmokeController } from '../hooks/useLocationSmoke';
 import type { AirFetchResult } from '../services/airApi';
+import { fetchLocationEnrichment } from '../services/locationAirApi';
 import { fetchLocationsWeatherAndAir } from '../services/weatherApi';
 import type { AppSettings, CityWeatherData, MapLayer, SoumLocation } from '../types/weather';
 import { formatPressure, formatTemp, formatWind, getAqiTier, windDegToCompassMn } from '../utils/formatters';
@@ -149,6 +151,51 @@ export function MapView({
       });
       onSelectLocationData(liveSoum);
       setPanTrigger((n) => n + 1);
+    }
+  };
+
+  const handleSelectMapPoint = async (lat: number, lon: number) => {
+    const id = `point_${lat.toFixed(3)}_${lon.toFixed(3)}`;
+    const coordLabel = `${lat.toFixed(3)}°N, ${lon.toFixed(3)}°E`;
+    const placeholderSoum: SoumLocation = {
+      id,
+      nameMn: coordLabel,
+      aimagId: 'custom',
+      aimagNameMn: 'Зураг дээр сонгосон цэг',
+      regionId: 'central',
+      regionMn: 'Шууд координат',
+      lat,
+      lon,
+      elevationM: 1300,
+    };
+
+    const immediate = buildFallbackCityFromSoum(placeholderSoum);
+    setLoadedSoumCities((prev) => [immediate, ...prev.filter((item) => item.id !== id)]);
+    onSelectLocationData(immediate);
+    setSoumsLoading(true);
+
+    try {
+      const [[livePoint], enrichment] = await Promise.all([
+        fetchLocationsWeatherAndAir([placeholderSoum], true),
+        fetchLocationEnrichment(lat, lon),
+      ]);
+
+      const resolvedName =
+        enrichment.district && enrichment.address
+          ? `${enrichment.district} · ${enrichment.address}`
+          : enrichment.address || enrichment.district || coordLabel;
+
+      const updated: CityWeatherData = {
+        ...(livePoint ?? immediate),
+        id,
+        nameMn: resolvedName,
+        regionMn: coordLabel,
+      };
+
+      setLoadedSoumCities((prev) => [updated, ...prev.filter((item) => item.id !== id)]);
+      onSelectLocationData(updated);
+    } finally {
+      setSoumsLoading(false);
     }
   };
 
@@ -333,6 +380,7 @@ export function MapView({
             settings={settings}
             panTrigger={panTrigger}
             onSelectCity={onSelectLocationData}
+            onSelectCoordinate={(lat, lon) => void handleSelectMapPoint(lat, lon)}
             onOpenDashboard={onOpenDashboardForLocation}
           />
 

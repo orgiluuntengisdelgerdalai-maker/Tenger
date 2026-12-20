@@ -8,6 +8,17 @@ export interface LocationEnrichment {
     dominantPollutant: string | null;
     pm25: number | null;
   } | null;
+  openMeteoAir: {
+    aqi: number;
+    pm25: number | null;
+    pm10: number | null;
+    time: string | null;
+  } | null;
+  openMeteoWeather: {
+    tempC: number;
+    humidity: number | null;
+    windKmh: number | null;
+  } | null;
   quotaExceeded: boolean;
 }
 
@@ -26,6 +37,8 @@ export async function fetchLocationEnrichment(
     address: null,
     district: null,
     googleAir: null,
+    openMeteoAir: null,
+    openMeteoWeather: null,
     quotaExceeded: false,
   };
 
@@ -54,6 +67,8 @@ export async function fetchLocationEnrichment(
       address: typeof json.address === 'string' ? json.address : null,
       district: typeof json.district === 'string' ? json.district : null,
       googleAir: json.googleAir ?? null,
+      openMeteoAir: json.openMeteoAir ?? null,
+      openMeteoWeather: json.openMeteoWeather ?? null,
       quotaExceeded: Boolean(json.quotaExceeded),
     };
 

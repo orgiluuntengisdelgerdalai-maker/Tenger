@@ -20,14 +20,14 @@ const UB_BOUNDS = '47.80,106.70,48.00,107.10';
 const MAX_STATIONS = 50;
 
 const UB_OPEN_METEO_POINTS = [
-  { uid: 9101, name: 'Зайсан · Богд хан', lat: 47.8825, lon: 106.9122, factor: 0.65 },
-  { uid: 9102, name: 'Сүхбаатарын талбай', lat: 47.9188, lon: 106.9177, factor: 1.0 },
-  { uid: 9103, name: '100 Айл · Чингэлтэй', lat: 47.9329, lon: 106.9214, factor: 1.25 },
-  { uid: 9104, name: 'Баянгол · Баруун 4 зам', lat: 47.9159, lon: 106.895, factor: 1.3 },
-  { uid: 9105, name: 'Амгалан · Баянзүрх', lat: 47.9122, lon: 107.0189, factor: 1.2 },
-  { uid: 9106, name: 'Толгойт · Сонгинохайрхан', lat: 47.9347, lon: 106.8089, factor: 1.65 },
-  { uid: 9107, name: 'Баянхошуу · Хайлааст', lat: 47.9636, lon: 106.8264, factor: 1.8 },
-  { uid: 9108, name: 'Нисэх · Яармаг', lat: 47.8781, lon: 106.8211, factor: 0.85 },
+  { uid: 9101, name: 'Зайсан · Богд хан', lat: 47.8825, lon: 106.9122 },
+  { uid: 9102, name: 'Сүхбаатарын талбай', lat: 47.9188, lon: 106.9177 },
+  { uid: 9103, name: '100 Айл · Чингэлтэй', lat: 47.9329, lon: 106.9214 },
+  { uid: 9104, name: 'Баянгол · Баруун 4 зам', lat: 47.9159, lon: 106.895 },
+  { uid: 9105, name: 'Амгалан · Баянзүрх', lat: 47.9122, lon: 107.0189 },
+  { uid: 9106, name: 'Толгойт · Сонгинохайрхан', lat: 47.9347, lon: 106.8089 },
+  { uid: 9107, name: 'Баянхошуу · Хайлааст', lat: 47.9636, lon: 106.8264 },
+  { uid: 9108, name: 'Нисэх · Яармаг', lat: 47.8781, lon: 106.8211 },
 ];
 
 function getAqiLevel(aqi) {
@@ -131,11 +131,10 @@ async function fetchOpenMeteoUbFallback() {
       const item = arr[idx];
       const rawPm25 = item?.current?.pm2_5;
       const rawAqi = item?.current?.us_aqi;
-      const baseAqi =
+      const aqi =
         typeof rawAqi === 'number' && rawAqi > 0
-          ? rawAqi
-          : pm25ToUsAqi(typeof rawPm25 === 'number' ? rawPm25 : 22);
-      const aqi = Math.min(1000, Math.max(5, Math.round(baseAqi * pt.factor)));
+          ? Math.min(1000, Math.round(rawAqi))
+          : pm25ToUsAqi(typeof rawPm25 === 'number' ? rawPm25 : 0);
       return {
         uid: pt.uid,
         name: pt.name,

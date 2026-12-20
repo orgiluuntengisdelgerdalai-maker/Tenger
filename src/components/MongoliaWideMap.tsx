@@ -30,6 +30,7 @@ interface MongoliaWideMapProps {
   settings: AppSettings;
   panTrigger: number;
   onSelectCity: (city: CityWeatherData) => void;
+  onSelectCoordinate?: (lat: number, lon: number) => void;
   onOpenDashboard: (city: CityWeatherData) => void;
 }
 
@@ -290,6 +291,7 @@ function SatelliteMongoliaMap({
   settings,
   panTrigger,
   onSelectCity,
+  onSelectCoordinate,
   onOpenDashboard,
 }: MongoliaWideMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -297,12 +299,14 @@ function SatelliteMongoliaMap({
   const tileGroupRef = useRef<L.LayerGroup | null>(null);
   const overlayGroupRef = useRef<L.LayerGroup | null>(null);
   const onSelectCityRef = useRef(onSelectCity);
+  const onSelectCoordinateRef = useRef(onSelectCoordinate);
   const onOpenDashboardRef = useRef(onOpenDashboard);
 
   const [baseStyle, setBaseStyle] = useState<BaseMapStyle>('hybrid');
 
   useEffect(() => {
     onSelectCityRef.current = onSelectCity;
+    onSelectCoordinateRef.current = onSelectCoordinate;
     onOpenDashboardRef.current = onOpenDashboard;
   });
 
@@ -323,6 +327,10 @@ function SatelliteMongoliaMap({
 
     const tileGroup = L.layerGroup().addTo(map);
     const overlayGroup = L.layerGroup().addTo(map);
+
+    map.on('click', (ev: L.LeafletMouseEvent) => {
+      onSelectCoordinateRef.current?.(ev.latlng.lat, ev.latlng.lng);
+    });
 
     mapRef.current = map;
     tileGroupRef.current = tileGroup;
@@ -547,6 +555,12 @@ function MongoliaGoogleMapInner(props: MongoliaWideMapProps) {
         fullscreenControl={true}
         internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
         style={{ width: '100%', height: '100%' }}
+        onClick={(ev) => {
+          const latLng = ev.detail?.latLng;
+          if (latLng && props.onSelectCoordinate) {
+            props.onSelectCoordinate(latLng.lat, latLng.lng);
+          }
+        }}
       >
         <MongoliaCameraSync lat={selectedCity.lat} lon={selectedCity.lon} panTrigger={panTrigger} />
         <MongoliaSmokeCircles locations={locations} layer={layer} />

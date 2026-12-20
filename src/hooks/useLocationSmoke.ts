@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchLocationEnrichment, type LocationEnrichment } from '../services/locationAirApi';
 import type { WaqiStation } from '../types/weather';
 import {
@@ -47,6 +47,10 @@ export function useLocationSmoke(stations: WaqiStation[]): LocationSmokeControll
     }
   }, []);
 
+  useEffect(() => {
+    void loadEnrichmentForPoint(UB_CENTER.lat, UB_CENTER.lng);
+  }, [loadEnrichmentForPoint]);
+
   const selectPreset = useCallback(
     (preset: UbPresetLocation) => {
       setTargetCoord({
@@ -79,7 +83,9 @@ export function useLocationSmoke(stations: WaqiStation[]): LocationSmokeControll
         targetCoord.lng,
         stations,
         enrichment?.googleAir?.aqi ?? null,
-        enrichment?.googleAir?.pm25 ?? null
+        enrichment?.googleAir?.pm25 ?? null,
+        enrichment?.openMeteoAir?.aqi ?? null,
+        enrichment?.openMeteoAir?.pm25 ?? null
       ),
     [targetCoord.lat, targetCoord.lng, stations, enrichment]
   );

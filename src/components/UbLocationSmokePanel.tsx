@@ -107,6 +107,18 @@ export function UbLocationSmokePanel({
             </div>
             <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
               {targetCoord.lat.toFixed(4)}°N · {targetCoord.lng.toFixed(4)}°E
+              {locationSmoke.enrichment?.openMeteoWeather && (
+                <>
+                  {' '}
+                  · {locationSmoke.enrichment.openMeteoWeather.tempC}°C
+                  {locationSmoke.enrichment.openMeteoWeather.windKmh !== null
+                    ? ` · Салхи ${locationSmoke.enrichment.openMeteoWeather.windKmh} км/ц`
+                    : ''}
+                  {locationSmoke.enrichment.openMeteoWeather.humidity !== null
+                    ? ` · Чийгшил ${locationSmoke.enrichment.openMeteoWeather.humidity}%`
+                    : ''}
+                </>
+              )}
             </span>
             <span className="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
               {localEstimate.methodLabelMn}

@@ -27,7 +27,7 @@ interface LiveWeatherBundle {
   updatedAtMn: string;
 }
 
-const CACHE_KEY = 'tenger_live_bundle_v3';
+const CACHE_KEY = 'tenger_live_bundle_v4';
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 const soumLiveCache = new Map<string, { ts: number; data: CityWeatherData }>();
@@ -254,15 +254,14 @@ export async function fetchMongoliaLiveWeather(forceRefresh = false): Promise<Li
       true
     );
 
-    // Calibrate UB districts based on live UB PM2.5 + wind dispersion
+    // Align UB districts directly with live UB Open-Meteo reading without synthetic multipliers
     const ubCity = updatedCities[0];
     const ubAq = aqArray[0];
-    const calmBonus = ubCity.windKmh < 8 ? 1.25 : ubCity.windKmh > 16 ? 0.8 : 1.0;
 
     const districts: DistrictStation[] = BASE_UB_DISTRICTS.map((d) => {
-      const pm25 = Number(Math.max(4.5, ubCity.pm25 * d.pm25Factor * calmBonus).toFixed(1));
-      const pm10 = Number((pm25 * 2.15).toFixed(1));
-      const aqi = pm25ToUsAqi(pm25);
+      const pm25 = Number(Math.max(0, ubCity.pm25).toFixed(1));
+      const pm10 = Number(Math.max(0, ubCity.pm10).toFixed(1));
+      const aqi = ubCity.aqi > 0 ? ubCity.aqi : pm25ToUsAqi(pm25);
       return {
         ...d,
         pm25,
